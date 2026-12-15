@@ -1,0 +1,18 @@
+# Solo datos ficticios. Guarda tu copia local en un archivo *.local.yaml.
+environments:
+  sandbox:
+    account: "123456789012"
+    region: eu-west-1
+    profile: reemplazar-sandbox
+    cluster: kramecs-sandbox
+    bucket: kramecs-estado-sandbox-123456789012
+    executionRoleArn: arn:aws:iam::123456789012:role/ecsTaskExecutionRole
+    subnets: [subnet-11111111, subnet-22222222]
+    securityGroups: [sg-33333333]
+    publicIp: false
+    alb:
+      vpcId: vpc-aaaaaaaa
+      scheme: internal
+      subnets: [subnet-11111111, subnet-22222222]
+      securityGroups: [sg-44444444]
+      certificateArn: arn:aws:acm:eu-west-1:123456789012:certificate/01234567-89ab-cdef-0123-456789abcdef

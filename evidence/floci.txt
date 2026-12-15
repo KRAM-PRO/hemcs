@@ -1,0 +1,7 @@
+OK · Floci · instalación, actualización, idempotencia, rollback, historial y desinstalación
+OK · tres servicios · reglas y target groups enlazados · políticas CPU y memoria
+OK · actualización y rollback conjuntos de ruta, límites y réplicas
+OK · listener compartido · alta de un servicio y borrado aislado de la segunda release
+OK · CPU simulada al 95 % · API de 1 a 4 tareas, web y worker en 1
+OK · memoria simulada al 95 % · web de 1 a 3 tareas, worker en 1
+OK · limpieza del ALB, los grupos de destino, las políticas y las tareas

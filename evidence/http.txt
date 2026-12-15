@@ -1,0 +1,49 @@
+kramecs-dev-tienda-8088b2c9db0d · Install · revisión 1
+OK · web · Docker · destino HTTP healthy
+OK · api · Docker · destino HTTP healthy
+OK · worker · Docker · sin grupo de destino
+OK · GET / · Host ALB · HTTP 200 · web
+OK · GET /assets/logo.svg · Host ALB · HTTP 200 · web
+OK · GET /api/ · Host ALB · HTTP 200 · api
+OK · GET /api/productos/42?moneda=EUR&idioma=es · Host ALB · HTTP 200 · api
+OK · POST /api/pedidos?prueba=1 · Host ALB · HTTP 200 · api
+OK · GET /api · Host ALB · HTTP 200 · web
+OK · GET /apiary · Host ALB · HTTP 200 · web
+OK · GET /worker/tarea · Host ALB · HTTP 200 · web
+kramecs-dev-tienda-8088b2c9db0d · Upgrade · revisión 2
+OK · web · Docker · destino HTTP healthy
+OK · api · Docker · destino HTTP healthy
+OK · worker · Docker · sin grupo de destino
+OK · GET /v2/productos · Host tienda.test · HTTP 200 · api
+OK · GET /api/productos · Host tienda.test · HTTP 200 · web
+OK · GET / · Host tienda.test · HTTP 200 · web
+OK · GET /v2/productos · Host otro.test · HTTP 404 · 404
+kramecs-dev-tienda-8088b2c9db0d · Rollback · revisión 3
+OK · web · Docker · destino HTTP healthy
+OK · api · Docker · destino HTTP healthy
+OK · worker · Docker · sin grupo de destino
+OK · GET /api/productos · Host ALB · HTTP 200 · api
+OK · GET /v2/productos · Host ALB · HTTP 200 · web
+OK · GET / · Host ALB · HTTP 200 · web
+OK · 15 peticiones verificadas en el listener y los registros de Docker
+OK · preUpgrade impidió aplicar la revisión
+OK · detectado un destino no saludable
+OK · 503 de API, recuperación desde la revisión 3
+OK · 200 del servicio equivocado, recuperación desde la revisión 5
+kramecs-dev-tienda-8088b2c9db0d · Upgrade · revisión 8
+kramecs-dev-tienda-8088b2c9db0d · Rollback · revisión 9
+OK · Blue/Green aislado y cancelado
+kramecs-dev-tienda-8088b2c9db0d · Upgrade · revisión 10
+kramecs-dev-tienda-8088b2c9db0d · Upgrade · revisión 11
+OK · Canary al 40 % · 28 peticiones a la candidata y 52 a la estable
+kramecs-dev-tienda-8088b2c9db0d · Upgrade · revisión 12
+OK · promoción sin volver a crear la revisión al repetir upgrade
+kramecs-dev-tienda-8088b2c9db0d · Rollback · revisión 13
+OK · restauración de la versión original después de la promoción
+kramecs-dev-tienda-8088b2c9db0d · Upgrade · revisión 14
+kramecs-dev-tienda-8088b2c9db0d · Upgrade · revisión 15
+OK · promoción directa Blue/Green
+OK · fallo de transporte y resume sin reenviar la actualización
+OK · fallo de postUpgrade y rollback verificado con la versión promovida
+kramecs-dev-tienda-8088b2c9db0d · Uninstall · revisión 19
+OK · desinstalación sin tareas, destinos ni ALB activos

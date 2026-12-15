@@ -1,0 +1,20 @@
+apiVersion: kramecs.io/v1alpha1
+kind: Service
+metadata:
+  name: {{ release | tojson }}
+spec:
+  image: {{ (values.image.repository ~ ("@" ~ values.image.digest if values.image.digest else ":" ~ values.image.tag)) | tojson }}
+  cpu: {{ values.cpu }}
+  memory: {{ values.memory }}
+  replicas: {{ values.replicas }}
+  port: {{ values.port }}
+  environment: {{ values.environment | tojson }}
+  secrets: {{ values.secrets | tojson }}
+  checks: {{ values.checks | default([]) | tojson }}
+  hooks: {{ values.hooks | default({}) | tojson }}
+{% if values.ingress is defined %}
+  ingress: {{ values.ingress | tojson }}
+{% endif %}
+{% if values.autoscaling is defined %}
+  autoscaling: {{ values.autoscaling | tojson }}
+{% endif %}

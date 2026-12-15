@@ -1,0 +1,17 @@
+# La prueba asigna una imagen local única a los tres servicios.
+services:
+  api:
+    checks:
+      - path: /api/check
+        contains: '"service": "api"'
+    environment:
+      PROBE_SERVICE: api
+  web:
+    checks:
+      - path: /
+        contains: '"service": "web"'
+    environment:
+      PROBE_SERVICE: web
+  worker:
+    environment:
+      PROBE_SERVICE: worker

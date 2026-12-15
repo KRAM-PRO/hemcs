@@ -1,0 +1,9 @@
+digest: sha256:a185cc97298e5c2bc0fe1b857b8e4d265fddf5c17587bf34253bf4742974e506
+layerDigest: sha256:06c8437b66b615af0fd1ce7c215d9fcf2d19c1214f8646c29afd7e0255f867e4
+digest: sha256:a185cc97298e5c2bc0fe1b857b8e4d265fddf5c17587bf34253bf4742974e506
+pushed: true
+tag: "0.2.0"
+pushed: false
+digest: sha256:a185cc97298e5c2bc0fe1b857b8e4d265fddf5c17587bf34253bf4742974e506
+OK · publicación OCI, digest ECR, repetición y descarga sin configuración local
+OK · dependency build desde ECR, 4 servicios, override y detección de alteración

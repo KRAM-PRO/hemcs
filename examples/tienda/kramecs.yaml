@@ -1,0 +1,28 @@
+# Datos ficticios. El script de Floci genera identificadores locales.
+environments:
+  dev:
+    endpoint: http://127.0.0.1:4566
+    account: "000000000000"
+    region: us-east-1
+    cluster: demo
+    bucket: kramecs-demo
+    executionRoleArn: arn:aws:iam::000000000000:role/ecsTaskExecutionRole
+    subnets: [subnet-aaaaaaaa, subnet-bbbbbbbb]
+    securityGroups: [sg-bbbbbbbb]
+    alb:
+      vpcId: vpc-aaaaaaaa
+      scheme: internal
+      subnets: [subnet-aaaaaaaa, subnet-bbbbbbbb]
+      securityGroups: [sg-aaaaaaaa]
+  prod:
+    account: "123456789012"
+    region: eu-west-1
+    cluster: produccion
+    bucket: kramecs-ejemplo-123456789012
+    profile: produccion
+    executionRoleArn: arn:aws:iam::123456789012:role/ecsTaskExecutionRole
+    subnets: [subnet-11111111, subnet-22222222]
+    securityGroups: [sg-33333333]
+    alb:
+      vpcId: vpc-aaaaaaaa
+      listenerArn: arn:aws:elasticloadbalancing:eu-west-1:123456789012:listener/app/tienda/0123456789abcdef/0123456789abcdef

@@ -1,0 +1,39 @@
+services:
+  api:
+    image: nginxdemos/hello:plain-text
+    cpu: 256
+    memory: 512
+    replicas: 1
+    port: 80
+    ingress:
+      priority: 10
+      path: /api/*
+      healthCheckPath: /
+      gracePeriodSeconds: 30
+    autoscaling:
+      min: 1
+      max: 4
+      targetCPU: 60
+      scaleOutCooldown: 60
+      scaleInCooldown: 180
+  web:
+    image: public.ecr.aws/docker/library/nginx:1.27-alpine
+    cpu: 256
+    memory: 512
+    replicas: 1
+    port: 80
+    ingress:
+      priority: 100
+      path: /*
+      healthCheckPath: /
+    autoscaling:
+      min: 1
+      max: 3
+      targetMemory: 75
+  worker:
+    # Contenedor de ejemplo sin ruta. Sustituye la imagen por tu consumidor.
+    image: public.ecr.aws/docker/library/nginx:1.27-alpine
+    cpu: 256
+    memory: 512
+    replicas: 1
+    port: 80

@@ -1,0 +1,28 @@
+# Imágenes ficticias en ECR privado. El cliente de pruebas debe alcanzar el ALB interno.
+services:
+  api:
+    image: 123456789012.dkr.ecr.eu-west-1.amazonaws.com/sandbox/api:v1
+    ingress:
+      host: tienda.sandbox.example.com
+      healthCheckPath: /api/health
+    checks:
+      - path: /api/health
+        contains: '"service":"api"'
+        status: 200
+        timeoutSeconds: 5
+    hooks:
+      preUpgrade:
+        - path: /api/health
+      postUpgrade:
+        - path: /api/health
+      postRollback:
+        - path: /api/health
+  web:
+    image: 123456789012.dkr.ecr.eu-west-1.amazonaws.com/sandbox/web:v1
+    ingress:
+      host: tienda.sandbox.example.com
+    checks:
+      - path: /
+        contains: '<title>Tienda</title>'
+  worker:
+    image: 123456789012.dkr.ecr.eu-west-1.amazonaws.com/sandbox/worker:v1

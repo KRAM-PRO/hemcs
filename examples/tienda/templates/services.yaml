@@ -1,0 +1,8 @@
+{% for key, service in values.services | items if service is not none %}
+---
+apiVersion: kramecs.io/v1alpha1
+kind: Service
+metadata:
+  name: {{ key | tojson }}
+spec: {{ service | tojson }}
+{% endfor %}

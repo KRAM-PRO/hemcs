@@ -1,0 +1,3 @@
+apiVersion: kramecs.io/v1alpha1
+name: tienda
+version: 0.2.0

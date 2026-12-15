@@ -1,0 +1,13 @@
+image:
+  repository: public.ecr.aws/docker/library/nginx
+  tag: "1.27-alpine"
+  digest: ""
+cpu: 256
+memory: 512
+replicas: 1
+port: 80
+environment:
+  LOG_LEVEL: info
+secrets: {}
+# En secrets se indican ARN de Secrets Manager o de Parameter Store.
+# DB_PASSWORD: arn:aws:ssm:eu-west-1:123456789012:parameter/pedidos/db

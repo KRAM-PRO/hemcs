@@ -1,0 +1,22 @@
+# Ejemplos ficticios. El endpoint de bucle local activa credenciales de prueba.
+environments:
+  dev:
+    endpoint: http://127.0.0.1:4566
+    account: "000000000000"
+    region: us-east-1
+    cluster: demo
+    bucket: kramecs-demo
+    executionRoleArn: arn:aws:iam::000000000000:role/ecsTaskExecutionRole
+    subnets: [subnet-aaaaaaaa]
+    securityGroups: [sg-bbbbbbbb]
+    publicIp: false
+  prod:
+    account: "123456789012"
+    region: eu-west-1
+    profile: produccion
+    cluster: produccion
+    bucket: kramecs-ejemplo-123456789012
+    executionRoleArn: arn:aws:iam::123456789012:role/ecsTaskExecutionRole
+    subnets: [subnet-11111111, subnet-22222222]
+    securityGroups: [sg-33333333]
+    publicIp: false

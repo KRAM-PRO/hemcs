@@ -1,0 +1,31 @@
+running 11 tests
+test oci::tests::refuse_corrupt_packages_and_paths_outside_the_chart ... ok
+test oci::tests::deterministic_chart_round_trip_without_destination_credentials ... ok
+test oci::tests::registry_is_scoped_to_account_and_region ... ok
+test history::tests::failed_release_keeps_last_success ... ok
+test history::tests::pending_survives_reload_and_blocks_another_writer ... ok
+test history::tests::uninstall_keeps_history_and_revision_sequence ... ok
+test rollout::tests::old_snapshots_deserialize_without_new_features ... ok
+test rollout::tests::blue_green_blocks_partial_forwarding_and_overlapping_priorities ... ok
+test rollout::tests::isolated_stage_rejects_unrelated_worker_change ... ok
+test stack::tests::detach_alb_without_resetting_scaled_capacity ... ok
+test rollout::tests::canary_weights_then_switch_back_to_first_slot ... ok
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+running 16 tests
+test overlays_and_typed_overrides ... ok
+test no_remote_emulator_or_unconfirmed_deletion ... ok
+test jinja_is_strict_and_manifest_typed ... ok
+test package_is_offline_and_never_overwrites ... ok
+test scaffold_wont_overwrite ... ok
+test legacy_service_keeps_ids_after_adding_another_file ... ok
+test removing_routes_and_scaling_releases_resources ... ok
+test offline_template_and_dry_run_match ... ok
+test secret_references_and_environment_are_separate ... ok
+test bad_input_fails_offline ... ok
+test external_listener_routes_with_host_and_multiple_policies ... ok
+test local_dependencies_are_versioned_and_overridable ... ok
+test tls_uses_acm_certificate_and_https ... ok
+test three_services_share_one_listener_with_only_two_routes ... ok
+test check_and_hook_validation ... ok
+test incompatible_ingress_or_policy_fails_lint ... ok
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.29s
