@@ -1,22 +1,26 @@
-# Roadmap de kramecs
+# kramecs roadmap
 
-El desarrollo de los hitos 0.3 a 1.0 se publica junto en **v1.0.0**. Los números intermedios identifican etapas del proyecto. La validación se ha limitado a Floci, Docker y comprobaciones locales.
+**[v1.0.1](https://github.com/KRAM-PRO/hemcs/releases/tag/v1.0.1)** ships an English CLI and documentation, four native downloads and Docker images for Linux ARM64 and AMD64. [Validation results](docs/validation.md) cover the release artifacts, deployment workflows and local traffic tests.
 
-| Hito | Entrega | Estado |
-|---|---|---|
-| 0.1 | CLI Rust, YAML y Jinja, destinos, historial S3, rollback | Completado |
-| 0.2 | Varios servicios, ALB propio o compartido, CPU y memoria, pruebas HTTP y HTTPS | Completado |
-| 0.3 | `test`, comprobación de salud y `upgrade --atomic` con recuperación verificada | Completado |
-| 0.4 | Blue/Green, Canary por pesos, promoción, cancelación y retorno a la base | Completado |
-| 0.5 | Empaquetado reproducible, publicación y descarga de charts OCI en ECR | Completado |
-| 0.6 | Dependencias locales y OCI, valores por subchart y hooks declarativos | Completado |
-| 1.0 | Estabilización local, pruebas de interrupción, integridad, documentación y binario para macOS arm64 | Completado |
-| Validación AWS | Cuenta de pruebas, red, IAM, imágenes reales y pruebas de carga | Preparada, sin ejecutar |
+## Delivered milestones
 
-## Siguiente decisión
+The first GitHub release combined the development milestones from 0.3 through 1.0.
 
-Antes de adoptar la herramienta en producción, ejecutar el [ensayo de AWS](docs/aws.md) en una cuenta de pruebas autorizada y medir cuánto tarda la recuperación con aplicaciones reales. Guardar evidencia de los permisos mínimos, la disponibilidad durante la promoción, los fallos de salud y el coste del entorno.
+| Milestone | Delivered functionality |
+|---|---|
+| 0.1 | Rust CLI, YAML, Jinja, deployment targets, S3 history and rollback |
+| 0.2 | Multiple services, owned or shared ALB, CPU and memory scaling, HTTP and HTTPS tests |
+| 0.3 | `test`, health checks and `upgrade --atomic` with verified recovery |
+| 0.4 | Blue/green, weighted canary, promotion, cancellation and rollback |
+| 0.5 | Reproducible chart packaging and OCI distribution through ECR |
+| 0.6 | Local and OCI dependencies, per-subchart overrides and declarative hooks |
+| 1.0.0 | Interruption recovery, integrity tests, project documentation and initial macOS ARM64 binary |
+| 1.0.1 | English interface and examples, macOS and Linux on ARM64 and x86_64, Docker and multi-platform OCI archives |
 
-## Alcance actual
+## Next validation milestone
 
-Los [resultados](docs/validacion.md) distinguen el tráfico real en Docker, las métricas simuladas de CloudWatch y las verificaciones sin conexión. La progresión del tráfico es manual. Los hooks son GET y el primer registro de distribución admitido es ECR privado. La versión del chart y la de la CLI tienen ciclos independientes.
+The [AWS sandbox procedure](docs/aws.md) and offline fixtures are ready. The remote exercise awaits authorization. Its goals are to verify least-privilege permissions, test the target network with application images, observe scaling under load and measure availability, recovery time and cost.
+
+## Current limits
+
+Traffic weights advance manually. Hooks support HTTP GET checks. Private ECR is the supported remote chart registry. The chart version and CLI version follow separate release cycles.

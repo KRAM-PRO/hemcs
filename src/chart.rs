@@ -11,56 +11,53 @@ use std::{
 
 const API: &str = "kramecs.io/v1alpha1";
 const EXAMPLE: &[(&str, &str)] = &[
-    ("Chart.yaml", include_str!("../examples/pedidos/Chart.yaml")),
+    ("Chart.yaml", include_str!("../examples/orders/Chart.yaml")),
     (
         "values.yaml",
-        include_str!("../examples/pedidos/values.yaml"),
+        include_str!("../examples/orders/values.yaml"),
     ),
     (
         "values-dev.yaml",
-        include_str!("../examples/pedidos/values-dev.yaml"),
+        include_str!("../examples/orders/values-dev.yaml"),
     ),
     (
         "values-prod.yaml",
-        include_str!("../examples/pedidos/values-prod.yaml"),
+        include_str!("../examples/orders/values-prod.yaml"),
     ),
     (
         "kramecs.yaml",
-        include_str!("../examples/pedidos/kramecs.yaml"),
+        include_str!("../examples/orders/kramecs.yaml"),
     ),
     (
         "templates/service.yaml",
-        include_str!("../examples/pedidos/templates/service.yaml"),
+        include_str!("../examples/orders/templates/service.yaml"),
     ),
 ];
 const MULTI: &[(&str, &str)] = &[
-    ("Chart.yaml", include_str!("../examples/tienda/Chart.yaml")),
-    (
-        "values.yaml",
-        include_str!("../examples/tienda/values.yaml"),
-    ),
+    ("Chart.yaml", include_str!("../examples/store/Chart.yaml")),
+    ("values.yaml", include_str!("../examples/store/values.yaml")),
     (
         "values-dev.yaml",
-        include_str!("../examples/tienda/values-dev.yaml"),
+        include_str!("../examples/store/values-dev.yaml"),
     ),
     (
         "values-prod.yaml",
-        include_str!("../examples/tienda/values-prod.yaml"),
+        include_str!("../examples/store/values-prod.yaml"),
     ),
     (
         "kramecs.yaml",
-        include_str!("../examples/tienda/kramecs.yaml"),
+        include_str!("../examples/store/kramecs.yaml"),
     ),
     (
         "templates/services.yaml",
-        include_str!("../examples/tienda/templates/services.yaml"),
+        include_str!("../examples/store/templates/services.yaml"),
     ),
 ];
 
 pub fn name(s: &str) -> Result<()> {
     ensure!(
         Regex::new(r"^[a-z][a-z0-9-]{0,38}[a-z0-9]$|^[a-z]$")?.is_match(s),
-        "Nombre inválido «{s}». Usa 1–40 caracteres, minúsculas, números o guiones, empezando por letra"
+        "Invalid name '{s}'. Use 1–40 lowercase letters, digits or hyphens, starting with a letter"
     );
     Ok(())
 }
@@ -69,19 +66,15 @@ pub fn create(dir: &Path, multi: bool) -> Result<()> {
     let n = dir
         .file_name()
         .and_then(|v| v.to_str())
-        .context("Indica una carpeta nueva")?;
+        .context("Specify a new directory")?;
     name(n)?;
-    fs::create_dir(dir).with_context(|| {
-        format!(
-            "No se pudo crear {}. Se necesita una carpeta nueva",
-            dir.display()
-        )
-    })?;
+    fs::create_dir(dir)
+        .with_context(|| format!("Could not create {}. Choose a new directory", dir.display()))?;
     fs::create_dir(dir.join("templates"))?;
     let (files, base) = if multi {
-        (MULTI, "tienda")
+        (MULTI, "store")
     } else {
-        (EXAMPLE, "pedidos")
+        (EXAMPLE, "orders")
     };
     for (path, src) in files {
         fs::write(
@@ -97,8 +90,8 @@ pub fn create(dir: &Path, multi: bool) -> Result<()> {
 }
 
 pub fn read<T: serde::de::DeserializeOwned>(p: &Path) -> Result<T> {
-    let s = fs::read_to_string(p).with_context(|| format!("No se puede leer {}", p.display()))?;
-    serde_saphyr::from_str(&s).with_context(|| format!("YAML no válido en {}", p.display()))
+    let s = fs::read_to_string(p).with_context(|| format!("Could not read {}", p.display()))?;
+    serde_saphyr::from_str(&s).with_context(|| format!("Invalid YAML in {}", p.display()))
 }
 
 #[derive(Deserialize)]
@@ -141,7 +134,7 @@ impl Alb {
     fn validate(&self, t: &Target) -> Result<()> {
         ensure!(
             Regex::new(r"^vpc-[0-9a-f]{8}([0-9a-f]{9})?$")?.is_match(&self.vpc_id),
-            "alb.vpcId no válido"
+            "Invalid alb.vpcId"
         );
         if let Some(listener) = &self.listener_arn {
             let pattern = format!(
@@ -150,7 +143,7 @@ impl Alb {
             );
             ensure!(
                 Regex::new(&pattern)?.is_match(listener),
-                "alb.listenerArn debe identificar un listener ALB de la región y cuenta de destino"
+                "alb.listenerArn must identify an ALB listener in the target region and account"
             );
             ensure!(
                 self.scheme.is_none()
@@ -158,7 +151,7 @@ impl Alb {
                     && self.security_groups.is_none()
                     && self.port.is_none()
                     && self.certificate_arn.is_none(),
-                "Para un ALB existente usa solo vpcId y listenerArn"
+                "For an existing ALB, specify only vpcId and listenerArn"
             );
         } else {
             ensure!(
@@ -166,7 +159,7 @@ impl Alb {
                     self.scheme.as_deref(),
                     None | Some("internal" | "internet-facing")
                 ) && self.port != Some(0),
-                "Esquema o puerto del ALB no válido"
+                "Invalid ALB scheme or port"
             );
             for (ids, prefix, min, max) in [
                 (&self.subnets, "subnet", 2, 16),
@@ -174,13 +167,13 @@ impl Alb {
             ] {
                 let ids = ids
                     .as_ref()
-                    .with_context(|| format!("Falta la lista de {prefix} del ALB"))?;
+                    .with_context(|| format!("Missing ALB {prefix} list"))?;
                 let re = Regex::new(&format!(r"^{prefix}-[0-9a-f]{{8}}([0-9a-f]{{9}})?$"))?;
                 ensure!(
                     (min..=max).contains(&ids.len())
                         && ids.iter().collect::<BTreeSet<_>>().len() == ids.len()
                         && ids.iter().all(|id| re.is_match(id)),
-                    "El ALB requiere entre {min} y {max} identificadores {prefix} distintos"
+                    "ALB requires between {min} and {max} distinct {prefix} IDs"
                 );
             }
             if let Some(cert) = &self.certificate_arn {
@@ -190,12 +183,12 @@ impl Alb {
                 );
                 ensure!(
                     Regex::new(&re)?.is_match(cert),
-                    "Certificado ACM incompatible con el destino"
+                    "ACM certificate does not match the target"
                 );
             } else {
                 ensure!(
                     self.port != Some(443),
-                    "El puerto 443 del ALB requiere certificateArn"
+                    "ALB port 443 requires certificateArn"
                 );
             }
         }
@@ -210,42 +203,42 @@ impl Target {
         let t = cfg
             .environments
             .remove(env)
-            .with_context(|| format!("Entorno desconocido: {env}"))?;
+            .with_context(|| format!("Unknown environment {env}"))?;
         if let Some(url) = &t.endpoint {
             let addr: std::net::SocketAddr = url
                 .strip_prefix("http://")
-                .context("El endpoint de pruebas debe ser http://127.0.0.1:puerto")?
+                .context("Test endpoint must use http://127.0.0.1:port")?
                 .parse()?;
             ensure!(
                 addr.ip().is_loopback() && addr.port() != 0 && t.profile.is_none(),
-                "El emulador solo acepta una IP local y no admite perfiles AWS"
+                "The emulator requires a loopback IP and does not accept AWS profiles"
             );
         }
         ensure!(
             Regex::new(r"^\d{12}$")?.is_match(&t.account)
                 && Regex::new(r"^[a-z]{2}(-[a-z]+)+-\d+$")?.is_match(&t.region),
-            "Cuenta o región no válida"
+            "Invalid account or region"
         );
         ensure!(
             Regex::new(r"^[A-Za-z0-9_-]{1,255}$")?.is_match(&t.cluster),
-            "Indica un nombre de clúster ECS"
+            "Specify an ECS cluster name"
         );
         ensure!(
             Regex::new(r"^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$")?.is_match(&t.bucket),
-            "Bucket S3 no válido"
+            "Invalid S3 bucket"
         );
         for (ids, prefix, max) in [(&t.subnets, "subnet", 16), (&t.security_groups, "sg", 5)] {
             let re = Regex::new(&format!(r"^{prefix}-[0-9a-f]{{8}}([0-9a-f]{{9}})?$"))?;
             ensure!(
                 (1..=max).contains(&ids.len()) && ids.iter().all(|id| re.is_match(id)),
-                "Lista de identificadores {prefix} no válida"
+                "Invalid list of {prefix} IDs"
             );
         }
         let role = Regex::new(&format!(r"^arn:aws:iam::{}:role/[\w+=,.@/-]+$", t.account))?;
         ensure!(
             role.is_match(&t.execution_role_arn)
                 && t.task_role_arn.as_ref().is_none_or(|v| role.is_match(v)),
-            "Revisa los ARN de roles y la cuenta de destino"
+            "Check the role ARNs and target account"
         );
         if let Some(alb) = &t.alb {
             alb.validate(&t)?;
@@ -277,13 +270,13 @@ impl Dependency {
         let sub = dir.join("charts").join(&self.name);
         ensure!(
             !dir.join("charts").is_symlink() && !sub.is_symlink(),
-            "No se admiten enlaces en charts"
+            "Charts cannot contain symlinks"
         );
         let c = Chart::load(&sub)
-            .with_context(|| format!("Falta charts/{}. Ejecuta dependency build", self.name))?;
+            .with_context(|| format!("Missing charts/{}. Run dependency build", self.name))?;
         ensure!(
             c.name == self.name && c.version == self.version,
-            "Versión o nombre incompatible en charts/{}",
+            "Version or name mismatch in charts/{}",
             self.name
         );
         Ok(c)
@@ -297,22 +290,22 @@ impl Chart {
         let mut deps = BTreeSet::new();
         for dep in &c.dependencies {
             name(&dep.name)?;
-            ensure!(deps.insert(&dep.name), "Dependencia repetida: {}", dep.name);
+            ensure!(deps.insert(&dep.name), "Duplicate dependency {}", dep.name);
             semver::Version::parse(&dep.version)
-                .context("Fija una versión SemVer exacta en cada dependencia")?;
+                .context("Pin each dependency to an exact SemVer version")?;
             if dep.repository.is_some() {
                 ensure!(
                     dep.digest
                         .as_ref()
                         .is_some_and(|s| s.starts_with("sha256:") && s.len() == 71),
-                    "Fija el digest OCI de {}",
+                    "Pin the OCI digest for {}",
                     dep.name
                 );
             }
         }
         ensure!(
             c.api_version == API && !c.version.is_empty(),
-            "Revisa apiVersion y version en Chart.yaml"
+            "Check apiVersion and version in Chart.yaml"
         );
         Ok(c)
     }
@@ -418,40 +411,40 @@ fn validate(s: &Spec) -> Result<()> {
     if let Some(i) = &s.ingress {
         ensure!(
             (1..=50000).contains(&i.priority),
-            "Prioridad de regla fuera de 1..50000"
+            "Rule priority must be between 1 and 50000"
         );
         ensure!(
             Regex::new(r"^/[A-Za-z0-9._~*&@:?+$'/-]{0,127}$")?.is_match(&i.path),
-            "ingress.path debe empezar por / y tener como máximo 128 caracteres"
+            "ingress.path must start with / and contain at most 128 characters"
         );
         ensure!(
             Regex::new(r"^/[^\s*?#]{0,1023}$")?.is_match(&i.health_check_path),
-            "ingress.healthCheckPath requiere una ruta HTTP sin comodines"
+            "ingress.healthCheckPath must be an HTTP path without wildcards"
         );
         if let Some(host) = &i.host {
             ensure!(
                 host.len() <= 128
                     && Regex::new(r"^(\*\.)?([a-z0-9][a-z0-9-]*\.)+[a-z]{2,}$")?.is_match(host),
-                "ingress.host no válido"
+                "Invalid ingress.host"
             );
         }
         let wildcards = i.path.matches(['*', '?']).count()
             + usize::from(i.host.as_ref().is_some_and(|host| host.starts_with('*')));
-        ensure!(wildcards <= 5, "Demasiados comodines en la regla del ALB");
+        ensure!(wildcards <= 5, "Too many wildcards in the ALB rule");
     }
     if let Some(a) = &s.autoscaling {
         ensure!(
             a.min > 0 && a.min <= s.replicas && s.replicas <= a.max && a.max <= 5000,
-            "Se requiere 1 ≤ min ≤ replicas ≤ max ≤ 5000"
+            "Expected 1 ≤ min ≤ replicas ≤ max ≤ 5000"
         );
         ensure!(
             a.target_cpu.is_some() || a.target_memory.is_some(),
-            "Define targetCPU o targetMemory para autoscaling"
+            "Set targetCPU or targetMemory for autoscaling"
         );
         for target in [a.target_cpu, a.target_memory].into_iter().flatten() {
             ensure!(
                 (1..=100).contains(&target),
-                "Porcentaje de autoscaling fuera de 1..100"
+                "Autoscaling percentage must be between 1 and 100"
             );
         }
         ensure!(
@@ -459,7 +452,7 @@ fn validate(s: &Spec) -> Result<()> {
                 .into_iter()
                 .flatten()
                 .all(|v| v <= i32::MAX as u32),
-            "Cooldown fuera de rango"
+            "Cooldown out of range"
         );
     }
     let m = s.memory;
@@ -476,37 +469,37 @@ fn validate(s: &Spec) -> Result<()> {
     };
     ensure!(
         valid,
-        "CPU y memoria incompatibles con Fargate Linux: {} / {} MiB",
+        "Unsupported Linux Fargate CPU and memory combination ({} / {} MiB)",
         s.cpu,
         m
     );
     ensure!(
         s.port > 0 && s.replicas <= 5000,
-        "Puerto o número de réplicas fuera de rango"
+        "Port or replica count out of range"
     );
     ensure!(
         Regex::new(
             r"^[a-z0-9][a-z0-9._/-]*(:[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}|@sha256:[a-f0-9]{64})$"
         )?
         .is_match(&s.image),
-        "La imagen requiere repositorio y tag o @sha256 de 64 dígitos"
+        "Image must include a repository and a tag or a 64-digit @sha256 digest"
     );
     let key = Regex::new(r"^[A-Za-z_][A-Za-z0-9_]*$")?;
     let arn = Regex::new(
         r"^arn:aws:(secretsmanager:[a-z0-9-]+:[0-9]{12}:secret:|ssm:[a-z0-9-]+:[0-9]{12}:parameter/)\S+$",
     )?;
     for k in s.environment.keys().chain(s.secrets.keys()) {
-        ensure!(key.is_match(k), "Nombre de variable inválido: {k}");
+        ensure!(key.is_match(k), "Invalid variable name {k}");
     }
     for (k, v) in &s.secrets {
         ensure!(
             !s.environment.contains_key(k) && arn.is_match(v),
-            "Secreto {k} duplicado o sin ARN de Secrets Manager/SSM"
+            "Secret {k} is duplicated or lacks a Secrets Manager or SSM ARN"
         );
     }
     ensure!(
         !s.environment.values().any(|v| v.contains("{{resolve:")),
-        "Usa secrets para referencias dinámicas"
+        "Use secrets for dynamic references"
     );
     Ok(())
 }
@@ -522,13 +515,13 @@ fn merge(dst: &mut Value, src: Value) {
     }
 }
 fn assign(dst: &mut Value, kv: &str, string: bool) -> Result<()> {
-    let (k, v) = kv.split_once('=').context("Formato esperado: ruta=valor")?;
+    let (k, v) = kv.split_once('=').context("Expected path=value")?;
     let mut cur = dst;
     for part in k.split('.') {
-        ensure!(!part.is_empty(), "Ruta incompleta: {k}");
+        ensure!(!part.is_empty(), "Incomplete path {k}");
         cur = cur
             .as_object_mut()
-            .context("Solo se pueden atravesar mapas")?
+            .context("Only maps can be traversed")?
             .entry(part)
             .or_insert_with(|| json!({}));
     }
@@ -543,9 +536,9 @@ fn assign(dst: &mut Value, kv: &str, string: bool) -> Result<()> {
 pub struct Overrides {
     #[arg(short = 'f', long = "values", value_name = "YAML")]
     files: Vec<PathBuf>,
-    #[arg(long = "set", value_name = "RUTA=VALOR")]
+    #[arg(long = "set", value_name = "PATH=VALUE")]
     set: Vec<String>,
-    #[arg(long = "set-string", value_name = "RUTA=TEXTO")]
+    #[arg(long = "set-string", value_name = "PATH=TEXT")]
     strings: Vec<String>,
 }
 
@@ -568,7 +561,7 @@ fn render_tree(
     parent: Option<Value>,
     depth: u8,
 ) -> Result<(Manifest, Value)> {
-    ensure!(depth <= 8, "Más de ocho niveles de dependencias");
+    ensure!(depth <= 8, "Dependency depth exceeds eight levels");
     name(release)?;
     name(env)?;
     let mut values: Value = read(&dir.join("values.yaml"))?;
@@ -577,10 +570,7 @@ fn render_tree(
         merge(&mut values, read(&overlay)?);
     }
     if let Some(overrides) = parent {
-        ensure!(
-            overrides.is_object(),
-            "Los valores para una dependencia deben formar un mapa"
-        );
+        ensure!(overrides.is_object(), "Dependency values must form a map");
         merge(&mut values, overrides);
     }
     for path in &opts.files {
@@ -592,13 +582,13 @@ fn render_tree(
     for arg in &opts.strings {
         assign(&mut values, arg, true)?;
     }
-    ensure!(values.is_object(), "Los valores deben formar un mapa YAML");
+    ensure!(values.is_object(), "Values must form a YAML map");
     let mut engine = Environment::new();
     engine.set_undefined_behavior(UndefinedBehavior::Strict);
     engine.set_fuel(Some(100_000));
     engine.set_recursion_limit(50);
     let mut files = fs::read_dir(dir.join("templates"))
-        .context("Falta el directorio templates")?
+        .context("Missing templates directory")?
         .map(|entry| entry.map(|e| e.path()))
         .collect::<std::io::Result<Vec<_>>>()?;
     files.sort();
@@ -611,7 +601,7 @@ fn render_tree(
         if let Some(expected) = &dep.digest {
             ensure!(
                 *expected == crate::oci::Bundle::build(&subdir)?.reference(),
-                "Digest inválido para la dependencia {}",
+                "Invalid digest for dependency {}",
                 dep.name
             );
         }
@@ -627,20 +617,20 @@ fn render_tree(
         )?;
         ensure!(
             values.get("dependencies").is_none_or(|v| v.is_object()),
-            "dependencies debe ser un mapa"
+            "dependencies must be a map"
         );
         values["dependencies"][&dep.name] = effective;
         for svc in children.services() {
             ensure!(
                 all.insert(svc.name().to_owned(), svc.clone()).is_none(),
-                "Servicio duplicado en dependencias: {}",
+                "Duplicate service across dependencies {}",
                 svc.name()
             );
             if let Some(i) = &svc.spec.ingress {
                 ensure!(
                     priorities.insert(i.priority)
                         && routes.insert((i.host.clone(), i.path.clone())),
-                    "Ruta o prioridad repetida en {}",
+                    "Duplicate route or priority in {}",
                     dep.name
                 );
             }
@@ -659,29 +649,26 @@ fn render_tree(
                 &source,
                 context!(values=>&values,release=>release,env=>env,chart=>chart),
             )
-            .with_context(|| format!("Error de plantilla Jinja en {}", path.display()))?;
+            .with_context(|| format!("Jinja template error in {}", path.display()))?;
         let services = serde_saphyr::from_multiple::<Service>(&out)
-            .with_context(|| format!("{} · documento Service inválido", path.display()))?;
+            .with_context(|| format!("{} · invalid Service document", path.display()))?;
         for service in services {
             let key = service.name().to_owned();
             if service.kind != "Service" || service.api_version != API {
-                bail!("Se esperaba Service de {API} en {}", path.display());
+                bail!("Expected a Service for {API} in {}", path.display());
             }
             name(&key)?;
-            validate(&service.spec).with_context(|| format!("Servicio {key}"))?;
-            ensure!(
-                !all.contains_key(&key),
-                "Nombre de servicio duplicado: {key}"
-            );
+            validate(&service.spec).with_context(|| format!("Service {key}"))?;
+            ensure!(!all.contains_key(&key), "Duplicate service name {key}");
             if let Some(i) = &service.spec.ingress {
                 ensure!(
                     priorities.insert(i.priority),
-                    "Prioridad ALB duplicada: {}",
+                    "Duplicate ALB priority {}",
                     i.priority
                 );
                 ensure!(
                     routes.insert((i.host.clone(), i.path.clone())),
-                    "Ruta ALB duplicada en {key}"
+                    "Duplicate ALB route in {key}"
                 );
             }
             all.insert(key, service);
@@ -689,7 +676,7 @@ fn render_tree(
     }
     ensure!(
         !all.is_empty(),
-        "El chart no genera ningún Service en templates/*.yaml"
+        "The chart produces no Service documents in templates/*.yaml"
     );
     let manifest = if all.len() == 1 {
         Manifest::Single(Box::new(all.pop_first().unwrap().1))

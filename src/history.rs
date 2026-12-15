@@ -63,17 +63,17 @@ impl History {
         self.revisions
             .iter()
             .find(|r| r.revision == id)
-            .with_context(|| format!("No existe la revisión {id}"))
+            .with_context(|| format!("Revision {id} does not exist"))
     }
     pub fn snapshot(&self, id: u64) -> Result<&Snapshot> {
         let r = self.revision(id)?;
         ensure!(
             r.state == State::Success,
-            "La revisión {id} no se completó correctamente"
+            "Revision {id} did not complete successfully"
         );
         r.snapshot
             .as_ref()
-            .context("Una desinstalación no tiene configuración restaurable")
+            .context("An uninstall has no restorable configuration")
     }
     pub fn current(&self) -> Result<Option<&Snapshot>> {
         self.active.map(|id| self.snapshot(id)).transpose()
@@ -89,19 +89,19 @@ impl History {
     ) -> Result<u64> {
         ensure!(
             self.pending().is_none(),
-            "Hay una operación pendiente. Usa resume"
+            "An operation is pending. Run resume"
         );
         if action == Action::Install {
-            ensure!(self.active.is_none(), "La release ya está instalada");
+            ensure!(self.active.is_none(), "Release is already installed");
         } else if action != Action::Uninstall {
-            ensure!(self.active.is_some(), "No hay una release activa");
+            ensure!(self.active.is_some(), "No active release");
         }
         if action == Action::Rollback {
-            self.snapshot(from.context("Falta la revisión de origen")?)?;
+            self.snapshot(from.context("Missing source revision")?)?;
         }
         ensure!(
             snapshot.is_some() == (action != Action::Uninstall),
-            "Configuración inesperada"
+            "Unexpected configuration"
         );
         let revision = self.revisions.last().map_or(1, |r| r.revision + 1);
         self.revisions.push(Revision {
@@ -121,8 +121,8 @@ impl History {
         let r = self
             .revisions
             .last_mut()
-            .context("Falta la revisión pendiente")?;
-        ensure!(r.state == State::Pending, "La operación ya terminó");
+            .context("Missing pending revision")?;
+        ensure!(r.state == State::Pending, "Operation has already finished");
         match result {
             Ok(id) => {
                 if r.action == Action::Uninstall {
@@ -132,7 +132,7 @@ impl History {
                     self.active = Some(r.revision);
                     self.stack_id = id;
                 } else {
-                    bail!("CloudFormation no devolvió el identificador de stack");
+                    bail!("CloudFormation returned no stack ID");
                 }
                 r.state = State::Success;
             }
@@ -181,10 +181,10 @@ impl History {
 mod tests {
     use super::*;
     fn example() -> Snapshot {
-        let p = std::path::Path::new("examples/pedidos");
+        let p = std::path::Path::new("examples/orders");
         let chart = crate::chart::Chart::load(p).unwrap();
         let (manifest, values) =
-            crate::chart::render(p, &chart, "pedidos", "dev", &Default::default()).unwrap();
+            crate::chart::render(p, &chart, "orders", "dev", &Default::default()).unwrap();
         Snapshot {
             bindings: Default::default(),
             rollout: None,
@@ -201,7 +201,7 @@ mod tests {
         h.begin(Action::Install, Some(example()), None).unwrap();
         h.finish(Ok(Some("id".into()))).unwrap();
         h.begin(Action::Upgrade, Some(example()), None).unwrap();
-        h.finish(Err("rollback automático".into())).unwrap();
+        h.finish(Err("automatic rollback".into())).unwrap();
         assert_eq!(h.active, Some(1));
         assert!(h.snapshot(2).is_err());
         assert!(h.snapshot(1).is_ok());

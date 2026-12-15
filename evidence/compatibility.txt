@@ -1,0 +1,8 @@
+OK · pedidos dev stack · identical output from v1.0.0 and v1.0.1
+OK · pedidos dev manifest · identical output from v1.0.0 and v1.0.1
+OK · pedidos prod stack · identical output from v1.0.0 and v1.0.1
+OK · pedidos prod manifest · identical output from v1.0.0 and v1.0.1
+OK · tienda dev stack · identical output from v1.0.0 and v1.0.1
+OK · tienda dev manifest · identical output from v1.0.0 and v1.0.1
+OK · tienda prod stack · identical output from v1.0.0 and v1.0.1
+OK · tienda prod manifest · identical output from v1.0.0 and v1.0.1

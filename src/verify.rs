@@ -36,50 +36,47 @@ pub fn validate(s: &Spec) -> Result<()> {
                 name.as_str(),
                 "preUpgrade" | "postUpgrade" | "postInstall" | "postRollback" | "preUninstall"
             ),
-            "Hook desconocido: {name}"
+            "Unknown hook {name}"
         );
     }
     let checks = s.checks.iter().chain(s.hooks.values().flatten());
-    ensure!(checks.clone().count() <= 32, "Demasiadas comprobaciones");
+    ensure!(checks.clone().count() <= 32, "Too many checks");
     let domain = regex::Regex::new(r"^([a-z0-9][a-z0-9-]*\.)+[a-z]{2,}$")?;
     for c in checks {
-        let i = s
-            .ingress
-            .as_ref()
-            .context("Una comprobación HTTP necesita ingress")?;
+        let i = s.ingress.as_ref().context("HTTP checks require ingress")?;
         ensure!(
             c.path.starts_with('/')
                 && !c.path.starts_with("//")
                 && !c.path.contains(['#', '\\'])
                 && !c.path.contains(char::is_whitespace)
                 && c.path.len() <= 2048,
-            "Ruta HTTP inválida"
+            "Invalid HTTP path"
         );
         ensure!(
             (100..=599).contains(&c.status) && (1..=60).contains(&c.timeout_seconds),
-            "Estado o timeoutSeconds de prueba inválido"
+            "Invalid check status or timeoutSeconds"
         );
         ensure!(
             c.contains
                 .as_ref()
                 .is_none_or(|v| !v.is_empty() && v.len() <= 4096),
-            "contains inválido"
+            "Invalid contains value"
         );
         if let Some(h) = &c.host {
-            ensure!(domain.is_match(h), "Host de prueba inválido");
+            ensure!(domain.is_match(h), "Invalid check host");
             if let Some(pattern) = &i.host {
                 ensure!(
                     pattern == h
                         || pattern
                             .strip_prefix('*')
                             .is_some_and(|suffix| h.ends_with(suffix)),
-                    "Dominio incompatible con ingress.host"
+                    "Domain does not match ingress.host"
                 );
             }
         } else {
             ensure!(
                 !i.host.as_deref().is_some_and(|h| h.contains('*')),
-                "Con un comodín define checks[].host"
+                "Set checks[].host when using a wildcard"
             );
         }
     }
@@ -101,37 +98,37 @@ struct Listener {
 
 impl Cloud {
     async fn listener(&self, stack: &aws_sdk_cloudformation::types::Stack) -> Result<Listener> {
-        let arn = output(stack, "ListenerArn").context("Sin listener en la release")?;
+        let arn = output(stack, "ListenerArn").context("Release has no listener")?;
         let rsp = self
             .elb
             .describe_listeners()
             .listener_arns(arn)
             .send()
             .await?;
-        let l = rsp
-            .listeners()
-            .first()
-            .context("No se encontró el listener")?;
-        let protocol = l.protocol().context("Sin protocolo")?.as_str();
-        ensure!(matches!(protocol, "HTTP" | "HTTPS"), "Listener no HTTP");
+        let l = rsp.listeners().first().context("Listener not found")?;
+        let protocol = l.protocol().context("Missing protocol")?.as_str();
+        ensure!(
+            matches!(protocol, "HTTP" | "HTTPS"),
+            "Expected an HTTP or HTTPS listener"
+        );
         let dns = if let Some(d) = output(stack, "AlbDnsName") {
             d.to_owned()
         } else {
             let lb = self
                 .elb
                 .describe_load_balancers()
-                .load_balancer_arns(l.load_balancer_arn().context("Falta ARN del ALB")?)
+                .load_balancer_arns(l.load_balancer_arn().context("Missing ALB ARN")?)
                 .send()
                 .await?;
             lb.load_balancers()
                 .first()
                 .and_then(|b| b.dns_name())
-                .context("Sin DNS del ALB")?
+                .context("Missing ALB DNS name")?
                 .to_owned()
         };
         Ok(Listener {
             dns,
-            port: l.port().context("Falta puerto")?.try_into()?,
+            port: l.port().context("Missing port")?.try_into()?,
             https: protocol == "HTTPS",
             local: self.target.endpoint.is_some(),
         })
@@ -140,7 +137,7 @@ impl Cloud {
     // An SDK or transport error is inconclusive. Only an observed mismatch
     // produces a negative report that can trigger automatic recovery.
     pub async fn verify(&self, s: &Snapshot, phase: Option<&str>, wait: u64) -> Result<Value> {
-        let stack = self.describe().await?.context("No hay stack")?;
+        let stack = self.describe().await?.context("No stack")?;
         let d = self.dest.bound(&s.bindings);
         let mut report = json!({"passed":true,"phase":phase.unwrap_or("test"),"services":{}});
         let live = self.services(s).await?;
@@ -171,7 +168,8 @@ impl Cloud {
                     .map_or(n == i32::from(svc.spec.replicas), |a| {
                         (i32::from(a.min)..=i32::from(a.max)).contains(&n)
                     });
-                let task = output(&stack, &d.resource(name, "TaskArn")).context("Falta TaskArn")?;
+                let task =
+                    output(&stack, &d.resource(name, "TaskArn")).context("Missing TaskArn")?;
                 pass = ecs.status() == Some("ACTIVE")
                     && ecs.pending_count() == 0
                     && ecs.running_count() == n
@@ -183,7 +181,7 @@ impl Cloud {
                         .load_balancers()
                         .first()
                         .and_then(|v| v.target_group_arn())
-                        .context("Falta el grupo de destino")?;
+                        .context("Missing target group")?;
                     loop {
                         let rsp = self
                             .elb
@@ -222,7 +220,7 @@ impl Cloud {
                     }
                     let result = probe(listener.as_ref().unwrap(), test, svc, s)
                         .await
-                        .with_context(|| format!("Sin respuesta concluyente de {name}"))?;
+                        .with_context(|| format!("Inconclusive response from {name}"))?;
                     pass &= result["passed"] == true;
                     row["checks"].as_array_mut().unwrap().push(result);
                 }
@@ -238,7 +236,7 @@ impl Cloud {
 }
 
 async fn probe(l: &Listener, c: &Check, svc: &Service, s: &Snapshot) -> Result<Value> {
-    let ingress = svc.spec.ingress.as_ref().context("Falta ingress")?;
+    let ingress = svc.spec.ingress.as_ref().context("Missing ingress")?;
     let mut host = c
         .host
         .clone()
@@ -255,7 +253,7 @@ async fn probe(l: &Listener, c: &Check, svc: &Service, s: &Snapshot) -> Result<V
             .parse::<SocketAddr>()?;
         ensure!(
             addr.ip().is_loopback() && addr.port() > 0,
-            "KRAMECS_TEST_ADDR debe ser de bucle local"
+            "KRAMECS_TEST_ADDR must be a loopback address"
         );
         port = addr.port();
         if host == l.dns {
@@ -269,13 +267,13 @@ async fn probe(l: &Listener, c: &Check, svc: &Service, s: &Snapshot) -> Result<V
         let ips = tokio::net::lookup_host((l.dns.as_str(), port))
             .await?
             .collect::<Vec<_>>();
-        ensure!(!ips.is_empty(), "El ALB no resolvió a ninguna dirección");
+        ensure!(!ips.is_empty(), "ALB did not resolve to an address");
         client = client.resolve_to_addrs(&host, &ips);
     }
     ensure!(
         regex::Regex::new(r"^[A-Za-z0-9.-]+$")?.is_match(&host)
             && host.parse::<std::net::IpAddr>().is_err(),
-        "Se requiere nombre DNS de prueba"
+        "A test DNS name is required"
     );
     let scheme = if l.https { "https" } else { "http" };
     let mut request = client

@@ -1,4 +1,4 @@
-# La prueba asigna una imagen local única a los tres servicios.
+# The test assigns one unique local image to all three services.
 services:
   api:
     checks:

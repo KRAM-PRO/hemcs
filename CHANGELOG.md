@@ -1,25 +1,36 @@
-# Cambios
+# Changelog
 
-## 1.0.0 · 15 de diciembre de 2026
+## 1.0.1 · December 15, 2026
 
-Primera entrega en GitHub. Integra los hitos desarrollados desde la versión 0.2.0.
+- Added [macOS and Linux downloads](README.md#install-on-macos-or-linux) for ARM64 and x86_64, separate Docker images for Linux ARM64 and AMD64, and a combined [OCI image archive](docs/docker.md).
+- Translated CLI help, diagnostics, progress messages, example charts, test output and project documentation into English.
+- Added offline executable checks, a CLI language regression test and [platform test evidence](docs/validation.md).
 
-- **Verificación.** `test` comprueba la revisión activa, las tareas de ECS, la salud de ELBv2 y las respuestas GET declaradas en YAML. Incluye validación TLS y condiciones de estado y contenido.
-- **Recuperación.** `upgrade --atomic` registra el intento fallido, guarda una revisión de recuperación y vuelve a comprobarla. Los errores de transporte conservan la operación pendiente para `resume`.
-- **Tráfico progresivo.** `stage`, `traffic`, `promote` y `abort` gestionan una candidata por release. Se admiten Blue/Green y Canary con grupos de destino independientes.
-- **Distribución.** `package`, `push`, `pull` y `dependency build` permiten publicar en ECR privado, fijar el digest OCI y combinar charts.
-- **Hooks.** Comprobaciones antes y después de actualizar, después de instalar o restaurar, y antes de desinstalar.
-- **Código Rust.** El compilador prohíbe `unsafe_code` en todos los objetivos propios. La implementación YAML usa `serde-saphyr`.
-- **Validación.** La release incluye pruebas reproducibles para Floci, Docker y una preparación local del ensayo AWS. No se han desplegado recursos en AWS real.
+### Upgrading from 1.0.0
 
-### Migrar desde 0.2
+The commands, YAML schema, S3 layout and release identities are unchanged. Existing charts can keep their names and deployment targets. The bundled examples moved from `examples/pedidos` to `examples/orders` and from `examples/tienda` to `examples/store`. Update paths in scripts that reference the sample directories. Keep using your existing release name when upgrading a deployed stack.
 
-Los charts mantienen `kramecs.io/v1alpha1`. Los campos nuevos son opcionales. Se conservan las rutas del historial S3 y la lectura de snapshots anteriores. Evita mezclar versiones de la CLI al escribir el mismo historial porque clientes antiguos pueden rechazar campos nuevos. Antes de actualizar, revisa `diff` y conserva el versionado de S3. Las plantillas deben emitir YAML válido y usar tipos explícitos en valores ambiguos.
+Scripts that match Spanish error or progress text should use exit codes and structured YAML instead. Previously stored history entries retain their original text. The [compatibility checks](evidence/compatibility.txt) compare both versions using the original example charts.
+
+## 1.0.0 · December 15, 2026
+
+First GitHub release, incorporating the milestones since 0.2.0.
+
+- `test` checks the active revision, ECS tasks, ELBv2 target health and declarative GET probes with TLS, status and content checks.
+- `upgrade --atomic` records failed attempts, restores a previous revision and verifies recovery. `resume` handles interrupted operations.
+- `stage`, `traffic`, `promote` and `abort` support one blue/green or weighted canary candidate per release.
+- `package`, `push`, `pull` and `dependency build` support private ECR, pinned OCI digests and chart composition.
+- Declarative hooks run at specific stages of installation, update, rollback and removal.
+- All first-party Rust targets forbid `unsafe_code`. YAML uses `serde-saphyr`.
+
+### Upgrading from 0.2
+
+Charts continue to use `kramecs.io/v1alpha1`. The new fields are optional. The S3 history layout and older snapshots remain readable. Avoid concurrent writes from different CLI versions because older clients may reject new fields. Review `diff` first and retain S3 versioning. Use explicit YAML types for ambiguous values.
 
 ## 0.2.0
 
-Varios servicios por release, listener compartido o propio, rutas por host y path, escalado por CPU o memoria, y pruebas de enrutamiento real en Docker con Floci.
+Multiple services per release, owned or shared ALB listeners, host and path rules, CPU and memory scaling, and real container routing tests with Floci.
 
 ## 0.1.0
 
-CLI autónoma para ECS Fargate con YAML, MiniJinja, CloudFormation, historial en S3 y rollback.
+Standalone ECS Fargate client with YAML, MiniJinja, CloudFormation, S3 history and rollback.

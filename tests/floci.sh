@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Ejecutar desde la raíz del proyecto. Solo se permiten pruebas en un Floci efímero local.
+# Run from the project root against an ephemeral local Floci instance.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 if [[ -z "${KRAMECS_BIN:-}" ]]; then
@@ -7,7 +7,7 @@ if [[ -z "${KRAMECS_BIN:-}" ]]; then
     KRAMECS_BIN="${CARGO_TARGET_DIR:-target}/debug/kramecs"
 fi
 tool="$(cd "$(dirname "$KRAMECS_BIN")" && pwd)/$(basename "$KRAMECS_BIN")"
-[[ -x "$tool" ]] || { echo "No se encuentra el binario kramecs" >&2; exit 1; }
+[[ -x "$tool" ]] || { echo "kramecs binary not found" >&2; exit 1; }
 command -v aws >/dev/null
 port="${FLOCI_TEST_PORT:-14577}"
 [[ "$port" =~ ^[0-9]{4,5}$ ]] || exit 2
@@ -26,7 +26,7 @@ cleanup() {
 trap cleanup EXIT
 touch "$tmp/.kramecs-test"
 if curl -sS -o /dev/null --connect-timeout 1 "$endpoint" 2>/dev/null; then
-    echo "Puerto $port ocupado. Selecciona otro con FLOCI_TEST_PORT" >&2
+    echo "Port $port is in use. Set FLOCI_TEST_PORT to a free port" >&2
     exit 2
 fi
 if [[ -n "${FLOCI_BIN:-}" ]]; then
@@ -46,8 +46,8 @@ for i in {1..100}; do
     if curl --max-time 1 -fsS "$endpoint/_localstack/health" 2>/dev/null | grep -q 'UP'; then break; fi
     sleep 0.3
 done
-curl -fsS --max-time 3 "$endpoint/_localstack/health" >/dev/null || { echo "No se pudo iniciar Floci" >&2; exit 1; }
-# Ambos clientes usan un entorno vacío y credenciales ficticias.
+curl -fsS --max-time 3 "$endpoint/_localstack/health" >/dev/null || { echo "Could not start Floci" >&2; exit 1; }
+# Both clients start with an empty environment and dummy credentials.
 isolated() {
     env -i PATH="$PATH" HOME="$tmp" AWS_CONFIG_FILE=/dev/null AWS_SHARED_CREDENTIALS_FILE=/dev/null \
         AWS_EC2_METADATA_DISABLED=true AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test AWS_PAGER="" \
@@ -58,7 +58,7 @@ local_aws() {
 }
 check() {
     if ! grep -Fq -- "$2" <<< "$1"; then
-        printf 'Falta %s en\n%s\n' "$2" "$1" >&2
+        printf 'Missing %s in\n%s\n' "$2" "$1" >&2
         exit 1
     fi
 }
@@ -69,73 +69,73 @@ local_aws s3api put-bucket-versioning --bucket kramecs-demo --versioning-configu
 subnet="$(local_aws ec2 describe-subnets --query 'Subnets[0].SubnetId')"
 vpc="$(local_aws ec2 describe-subnets --query 'Subnets[0].VpcId')"
 group="$(local_aws ec2 describe-security-groups --filters "Name=vpc-id,Values=$vpc" --query 'SecurityGroups[0].GroupId')"
-isolated "$tool" create "$tmp/pedidos"
-sed -e "s/:4566/:$port/" -e "s/subnet-aaaaaaaa/$subnet/" -e "s/sg-bbbbbbbb/$group/" "$tmp/pedidos/kramecs.yaml" > "$tmp/floci.yaml"
+isolated "$tool" create "$tmp/orders"
+sed -e "s/:4566/:$port/" -e "s/subnet-aaaaaaaa/$subnet/" -e "s/sg-bbbbbbbb/$group/" "$tmp/orders/kramecs.yaml" > "$tmp/floci.yaml"
 kramecs_test() {
-    isolated "$tool" -C "$tmp/pedidos" --config "$tmp/floci.yaml" --env dev --timeout 35 "$@"
+    isolated "$tool" -C "$tmp/orders" --config "$tmp/floci.yaml" --env dev --timeout 35 "$@"
 }
 check "$(kramecs_test lint)" 'valid: true'
-check "$(kramecs_test plan pedidos)" 'applied: false'
-check "$(kramecs_test install pedidos)" 'active: 1'
-if kramecs_test install pedidos >/dev/null 2>&1; then echo "Doble instalación aceptada"; exit 1; fi
-key=kramecs/v1/000000000000/us-east-1/demo/dev/pedidos/history.yaml
+check "$(kramecs_test plan orders)" 'applied: false'
+check "$(kramecs_test install orders)" 'active: 1'
+if kramecs_test install orders >/dev/null 2>&1; then echo "Duplicate installation succeeded"; exit 1; fi
+key=kramecs/v1/000000000000/us-east-1/demo/dev/orders/history.yaml
 etag="$(local_aws s3api head-object --bucket kramecs-demo --key "$key" --query ETag)"
-check "$(kramecs_test status pedidos)" 'running: 1'
+check "$(kramecs_test status orders)" 'running: 1'
 flags=(--set replicas=2 --set-string image.tag=1.28-alpine)
-check "$(kramecs_test diff pedidos "${flags[@]}")" 'DesiredCount'
-check "$(kramecs_test upgrade pedidos "${flags[@]}")" 'active: 2'
-check "$(kramecs_test status pedidos)" 'running: 2'
-check "$(kramecs_test deploy pedidos "${flags[@]}")" 'changes: []'
-check "$(kramecs_test get pedidos)" 'nginx:1.28-alpine'
-# Simula un escritor que leyó la revisión 1. S3 debe rechazar su ETag obsoleto.
+check "$(kramecs_test diff orders "${flags[@]}")" 'DesiredCount'
+check "$(kramecs_test upgrade orders "${flags[@]}")" 'active: 2'
+check "$(kramecs_test status orders)" 'running: 2'
+check "$(kramecs_test deploy orders "${flags[@]}")" 'changes: []'
+check "$(kramecs_test get orders)" 'nginx:1.28-alpine'
+# Simulate a writer that read revision 1. S3 must reject its stale ETag.
 local_aws s3api get-object --bucket kramecs-demo --key "$key" "$tmp/snapshot.yaml" >/dev/null
 if local_aws s3api put-object --bucket kramecs-demo --key "$key" --body "$tmp/snapshot.yaml" \
     --if-match "$etag" >"$tmp/conflict.log" 2>&1; then
-    echo "S3 aceptó una escritura con el ETag anterior" >&2
+    echo "S3 accepted a write with a stale ETag" >&2
     exit 1
 fi
 grep -Eq 'PreconditionFailed|412' "$tmp/conflict.log" || { cat "$tmp/conflict.log"; exit 1; }
-if kramecs_test rollback pedidos 99 >/dev/null 2>&1; then echo "Rollback no válido"; exit 1; fi
-check "$(kramecs_test rollback pedidos 1 --dry-run)" 'nginx:1.27-alpine'
-check "$(kramecs_test rollback pedidos 1)" 'active: 3'
-status="$(kramecs_test status pedidos)"
+if kramecs_test rollback orders 99 >/dev/null 2>&1; then echo "Invalid rollback succeeded"; exit 1; fi
+check "$(kramecs_test rollback orders 1 --dry-run)" 'nginx:1.27-alpine'
+check "$(kramecs_test rollback orders 1)" 'active: 3'
+status="$(kramecs_test status orders)"
 check "$status" 'running: 1'
 task="$(local_aws ecs list-services --cluster demo --query 'serviceArns[0]')"
 arn="$(local_aws ecs describe-services --cluster demo --services "$task" --query 'services[0].taskDefinition')"
 check "$(local_aws ecs describe-task-definition --task-definition "$arn" --query 'taskDefinition.containerDefinitions[0].image')" 'nginx:1.27-alpine'
-check "$(kramecs_test history pedidos)" 'from: 1'
+check "$(kramecs_test history orders)" 'from: 1'
 [[ -n "$etag" && "$etag" != "$(local_aws s3api head-object --bucket kramecs-demo --key "$key" --query ETag)" ]]
-if kramecs_test uninstall pedidos >/dev/null 2>&1; then echo "Se omitió la confirmación"; exit 1; fi
-check "$(kramecs_test uninstall pedidos --yes)" 'active: null'
-check "$(kramecs_test status pedidos)" 'cloudFormation: null'
-check "$(kramecs_test history pedidos)" 'revision: 4'
+if kramecs_test uninstall orders >/dev/null 2>&1; then echo "Uninstall skipped confirmation"; exit 1; fi
+check "$(kramecs_test uninstall orders --yes)" 'active: null'
+check "$(kramecs_test status orders)" 'cloudFormation: null'
+check "$(kramecs_test history orders)" 'revision: 4'
 [[ "$(local_aws ecs list-tasks --cluster demo --desired-status RUNNING --query 'length(taskArns)')" == 0 ]]
-echo 'OK · Floci · instalación, actualización, idempotencia, rollback, historial y desinstalación'
+echo 'OK · Floci · install, upgrade, idempotency, rollback, history and uninstall'
 
-# 0.2 · tres servicios, dos rutas, un ALB y dos políticas independientes.
+# Three services, two routes, one ALB and two independent policies.
 test_vpc="$(local_aws ec2 create-vpc --cidr-block 10.77.0.0/16 --query Vpc.VpcId)"
 net1="$(local_aws ec2 create-subnet --vpc-id "$test_vpc" --availability-zone us-east-1a --cidr-block 10.77.1.0/24 --query Subnet.SubnetId)"
 net2="$(local_aws ec2 create-subnet --vpc-id "$test_vpc" --availability-zone us-east-1b --cidr-block 10.77.2.0/24 --query Subnet.SubnetId)"
 alb_sg="$(local_aws ec2 create-security-group --group-name demo-alb --description ALB --vpc-id "$test_vpc" --query GroupId)"
 task_sg="$(local_aws ec2 create-security-group --group-name demo-task --description ECS --vpc-id "$test_vpc" --query GroupId)"
 local_aws ec2 authorize-security-group-ingress --group-id "$task_sg" --protocol tcp --port 80 --source-group "$alb_sg" >/dev/null
-isolated "$tool" create "$tmp/tienda" --multi
+isolated "$tool" create "$tmp/store" --multi
 sed -e "s/:4566/:$port/" -e "s/vpc-aaaaaaaa/$test_vpc/" -e "s/subnet-aaaaaaaa/$net1/" \
     -e "s/subnet-bbbbbbbb/$net2/" -e "s/sg-aaaaaaaa/$alb_sg/" -e "s/sg-bbbbbbbb/$task_sg/" \
-    "$tmp/tienda/kramecs.yaml" > "$tmp/multi.yaml"
+    "$tmp/store/kramecs.yaml" > "$tmp/multi.yaml"
 multi() {
-    isolated "$tool" -C "$tmp/tienda" --config "$tmp/multi.yaml" --env dev --timeout 40 "$@"
+    isolated "$tool" -C "$tmp/store" --config "$tmp/multi.yaml" --env dev --timeout 40 "$@"
 }
 equals() {
-    if [[ "$1" != "$2" ]]; then printf 'Resultado <%s>, esperado <%s>\n' "$1" "$2" >&2; exit 1; fi
+    if [[ "$1" != "$2" ]]; then printf 'Got <%s>, expected <%s>\n' "$1" "$2" >&2; exit 1; fi
 }
 check "$(multi lint)" 'valid: true'
-check "$(multi install tienda)" 'active: 1'
-status="$(multi status tienda)"
+check "$(multi install store)" 'active: 1'
+status="$(multi status store)"
 echo "$status"
 for component in api web worker; do check "$status" "  $component:"; done
 stack="$(multi template | awk '/^  ServiceNameApi:/ {getline; print $2}' | sed 's/-api$//')"
-[[ "$stack" == kramecs-dev-tienda-* ]]
+[[ "$stack" == kramecs-dev-store-* ]]
 api="$stack-api"
 web="$stack-web"
 worker="$stack-worker"
@@ -170,26 +170,26 @@ equals "$(scalable 'length(ScalableTargets)')" 2
 equals "$(policies 'length(ScalingPolicies)')" 2
 check "$(policies 'ScalingPolicies[].TargetTrackingScalingPolicyConfiguration.PredefinedMetricSpecification.PredefinedMetricType')" 'ECSServiceAverageCPUUtilization'
 check "$(policies 'ScalingPolicies[].TargetTrackingScalingPolicyConfiguration.PredefinedMetricSpecification.PredefinedMetricType')" 'ECSServiceAverageMemoryUtilization'
-echo 'OK · tres servicios · reglas y target groups enlazados · políticas CPU y memoria'
+echo 'OK · three services · linked rules and target groups · CPU and memory policies'
 change=(--set services.worker.replicas=2 --set services.api.autoscaling.max=6 --set-string 'services.api.ingress.path=/v2/*')
-check "$(multi diff tienda "${change[@]}")" 'MaxCapacity'
-check "$(multi upgrade tienda "${change[@]}")" 'active: 2'
+check "$(multi diff store "${change[@]}")" 'MaxCapacity'
+check "$(multi upgrade store "${change[@]}")" 'active: 2'
 equals "$(ecs_field "$worker" runningCount)" 2
 equals "$(scalable "ScalableTargets[?ResourceId=='service/demo/$api'].MaxCapacity | [0]")" 6
 equals "$(rule_field 10 'Conditions[0].Values[0]')" '/v2/*'
-check "$(multi deploy tienda "${change[@]}")" 'changes: []'
-check "$(multi rollback tienda 1)" 'active: 3'
+check "$(multi deploy store "${change[@]}")" 'changes: []'
+check "$(multi rollback store 1)" 'active: 3'
 equals "$(ecs_field "$worker" runningCount)" 1
 equals "$(scalable "ScalableTargets[?ResourceId=='service/demo/$api'].MaxCapacity | [0]")" 4
 equals "$(rule_field 10 'Conditions[0].Values[0]')" '/api/*'
-check "$(multi history tienda)" 'from: 1'
-echo 'OK · actualización y rollback conjuntos de ruta, límites y réplicas'
+check "$(multi history store)" 'from: 1'
+echo 'OK · upgraded and restored the route, scaling limits and replica count together'
 
-# Una segunda release añade su propia regla y usa el listener de tienda.
+# A second release adds its own rule on the store listener.
 sed '/^    alb:$/,$d' "$tmp/multi.yaml" > "$tmp/shared.yaml"
 printf '    alb:\n      vpcId: %s\n      listenerArn: "%s"\n' "$test_vpc" "$listener" >> "$tmp/shared.yaml"
 shared() {
-    isolated "$tool" -C "$tmp/tienda" --config "$tmp/shared.yaml" --env dev --timeout 40 "$@"
+    isolated "$tool" -C "$tmp/store" --config "$tmp/shared.yaml" --env dev --timeout 40 "$@"
 }
 opts=(--set services.web=null --set services.api.autoscaling=null --set services.api.ingress.priority=5 --set-string 'services.api.ingress.path=/preview/*')
 check "$(shared install preview "${opts[@]}" --set services.worker=null)" 'active: 1'
@@ -204,9 +204,9 @@ equals "$(local_aws elbv2 describe-listeners --load-balancer-arn "$lb" --query '
 equals "$(local_aws elbv2 describe-target-groups --query 'length(TargetGroups)')" 2
 equals "$(local_aws elbv2 describe-rules --listener-arn "$listener" --query "length(Rules[?Priority=='5'])")" 0
 equals "$(rule_field 10 'Conditions[0].Values[0]')" '/api/*'
-echo 'OK · listener compartido · alta de un servicio y borrado aislado de la segunda release'
+echo 'OK · shared listener · added a service and removed the second release in isolation'
 
-# Inyectar varias ventanas en CloudWatch y observar el resultado en ECS.
+# Inject several CloudWatch metric windows and observe ECS.
 scale_out() {
     local svc="$1" metric="$2" max="$3" now offset seconds timestamp count i
     local metrics=()
@@ -231,17 +231,17 @@ scale_out() {
 count="$(scale_out "$api" CPUUtilization 4)"
 equals "$(ecs_field "$web" desiredCount)" 1
 equals "$(ecs_field "$worker" desiredCount)" 1
-echo "OK · CPU simulada al 95 % · API de 1 a $count tareas, web y worker en 1"
+echo "OK · simulated CPU at 95% · API scaled from 1 to $count tasks, web and worker stayed at 1"
 web_count="$(scale_out "$web" MemoryUtilization 3)"
 equals "$(ecs_field "$worker" desiredCount)" 1
-echo "OK · memoria simulada al 95 % · web de 1 a $web_count tareas, worker en 1"
-check "$(multi upgrade tienda --set services.worker.replicas=2)" 'active: 4'
+echo "OK · simulated memory at 95% · web scaled from 1 to $web_count tasks, worker stayed at 1"
+check "$(multi upgrade store --set services.worker.replicas=2)" 'active: 4'
 [[ "$(ecs_field "$api" desiredCount)" -ge "$count" ]]
 [[ "$(ecs_field "$web" desiredCount)" -ge "$web_count" ]]
-check "$(multi uninstall tienda --yes)" 'active: null'
+check "$(multi uninstall store --yes)" 'active: null'
 equals "$(local_aws elbv2 describe-load-balancers --query 'length(LoadBalancers)')" 0
 equals "$(local_aws elbv2 describe-target-groups --query 'length(TargetGroups)')" 0
 equals "$(scalable 'length(ScalableTargets)')" 0
 equals "$(policies 'length(ScalingPolicies)')" 0
 equals "$(local_aws ecs list-tasks --cluster demo --desired-status RUNNING --query 'length(taskArns)')" 0
-echo 'OK · limpieza del ALB, los grupos de destino, las políticas y las tareas'
+echo 'OK · removed the ALB, target groups, policies and tasks'

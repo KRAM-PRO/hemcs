@@ -1,0 +1,51 @@
+macos-arm64
+b9c3b3a2e52572e76982b4e66b78ceeaf865376f3b310181b3996f2f93b489f6  bin/kramecs
+kramecs 1.0.1
+0db10ac8ce618593751ec315e1c82d76f9d268e54e74580304dad1a1293c5802  manifest.yaml
+b77e67028a7e7d9881d7b02b7ab6d119e200cd01e3143cd17c02dce7541ce98e  stack.yaml
+da26788277db0ea89dfa501e3798fd5024cffed9b42b978c1068012166dc79e5  first/store-0.2.0.tgz
+OK · kramecs 1.0.1 · creation, validation, rendering, dry run and reproducible package
+OK · offline sandbox template validation
+HTTP · OK · 15 requests verified against the listener and Docker logs
+HTTP · OK · uninstalled with no active tasks, targets or ALB
+HTTPS · OK · 15 requests verified against the listener and Docker logs
+HTTPS · OK · uninstalled with no active tasks, targets or ALB
+
+macos-x86_64
+121141f06516abcc48c560271abf5c41eba13401092eaa64144d773cfc0cbafc  bin/kramecs
+kramecs 1.0.1
+0db10ac8ce618593751ec315e1c82d76f9d268e54e74580304dad1a1293c5802  manifest.yaml
+b77e67028a7e7d9881d7b02b7ab6d119e200cd01e3143cd17c02dce7541ce98e  stack.yaml
+da26788277db0ea89dfa501e3798fd5024cffed9b42b978c1068012166dc79e5  first/store-0.2.0.tgz
+OK · kramecs 1.0.1 · creation, validation, rendering, dry run and reproducible package
+OK · offline sandbox template validation
+HTTP · OK · 15 requests verified against the listener and Docker logs
+HTTP · OK · uninstalled with no active tasks, targets or ALB
+HTTPS · OK · 15 requests verified against the listener and Docker logs
+HTTPS · OK · uninstalled with no active tasks, targets or ALB
+
+linux-arm64
+f688d74f5ec44e50d4308f883ea0aef1e8173bfe21ae639d019da0c4ff04e94e  bin/kramecs
+kramecs 1.0.1
+0db10ac8ce618593751ec315e1c82d76f9d268e54e74580304dad1a1293c5802  manifest.yaml
+b77e67028a7e7d9881d7b02b7ab6d119e200cd01e3143cd17c02dce7541ce98e  stack.yaml
+da26788277db0ea89dfa501e3798fd5024cffed9b42b978c1068012166dc79e5  first/store-0.2.0.tgz
+OK · kramecs 1.0.1 · creation, validation, rendering, dry run and reproducible package
+OK · offline sandbox template validation
+HTTP · OK · 15 requests verified against the listener and Docker logs
+HTTP · OK · uninstalled with no active tasks, targets or ALB
+HTTPS · OK · 15 requests verified against the listener and Docker logs
+HTTPS · OK · uninstalled with no active tasks, targets or ALB
+
+linux-x86_64
+5c377d02a0984b5070e0ef2662a9c50f6c36048585724e51c3e5f7842428b337  bin/kramecs
+kramecs 1.0.1
+0db10ac8ce618593751ec315e1c82d76f9d268e54e74580304dad1a1293c5802  manifest.yaml
+b77e67028a7e7d9881d7b02b7ab6d119e200cd01e3143cd17c02dce7541ce98e  stack.yaml
+da26788277db0ea89dfa501e3798fd5024cffed9b42b978c1068012166dc79e5  first/store-0.2.0.tgz
+OK · kramecs 1.0.1 · creation, validation, rendering, dry run and reproducible package
+OK · offline sandbox template validation
+HTTP · OK · 15 requests verified against the listener and Docker logs
+HTTP · OK · uninstalled with no active tasks, targets or ALB
+HTTPS · OK · 15 requests verified against the listener and Docker logs
+HTTPS · OK · uninstalled with no active tasks, targets or ALB

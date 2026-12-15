@@ -1,4 +1,4 @@
-# Solo datos ficticios. Guarda tu copia local en un archivo *.local.yaml.
+# Example values only. Save local overrides in a *.local.yaml file.
 environments:
   sandbox:
     account: "123456789012"

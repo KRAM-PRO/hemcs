@@ -1,61 +1,63 @@
-# Validación en una cuenta AWS de pruebas
+# AWS sandbox checklist
 
-**Estado de v1.0.0.** La validación ejecutada fue local. Este documento prepara un ensayo posterior con una cuenta de pruebas. Ningún comando de la sección de validación local consulta una cuenta AWS.
+The remote exercise is pending. This page separates the offline rehearsal from commands that access an AWS account.
 
-## Preparación sin conexión
+## Rehearse offline
 
-Desde la raíz, ejecuta el ensayo con datos ficticios. El script usa `lint`, `template` y `upgrade --atomic --dry-run`. Comprueba que coinciden las plantillas y ejecuta `cfn-lint` si está instalado.
+Run the following from the project root. The script runs `lint`, renders the template and compares it with `upgrade --atomic --dry-run`. It also runs `cfn-lint` when installed.
 
 ```bash
 bash tests/aws-offline.sh
 ```
 
-Prepara copias locales de [kramecs.example.yaml](../examples/aws-sandbox/kramecs.example.yaml) y [values.example.yaml](../examples/aws-sandbox/values.example.yaml). Los archivos con extensión `.local.yaml` quedan excluidos de Git. Antes de usar una cuenta sustituye todos los identificadores, las imágenes y los nombres del ejemplo.
+Copy [kramecs.example.yaml](../examples/aws-sandbox/kramecs.example.yaml) and [values.example.yaml](../examples/aws-sandbox/values.example.yaml) to local files. Git ignores `*.local.yaml` files. Replace the sample identifiers, names and images with the intended sandbox resources before remote use.
 
 ```bash
-bash tests/aws-offline.sh destino.local.yaml valores.local.yaml
+cp examples/aws-sandbox/kramecs.example.yaml target.local.yaml
+cp examples/aws-sandbox/values.example.yaml values.local.yaml
+bash tests/aws-offline.sh target.local.yaml values.local.yaml
 ```
 
-El script de ejemplo espera el entorno `sandbox`, tres servicios y un ALB propio con HTTPS en eu-west-1. Ajusta las aserciones y la región si cambias la arquitectura.
+The example expects an environment named `sandbox`, three services and a release-owned HTTPS ALB in `eu-west-1`. Adjust the script's assertions and region for other configurations.
 
-## Recursos y permisos que confirmar
+## Review prerequisites
 
-- Cuenta, perfil, región, presupuesto, tiempo máximo de ejecución y responsable de retirar el entorno. Utiliza recursos exclusivos de pruebas.
-- Clúster ECS, roles de ejecución y aplicación, repositorios ECR privados de la región y un bucket S3 privado con versionado. Las imágenes deben existir y servir las rutas del ejemplo o las que hayas configurado.
-- ALB interno, certificado ACM emitido y válido para los hosts de las pruebas. Comprueba subredes de distintas zonas, grupos de seguridad, acceso a las imágenes y logs, y conectividad del ejecutor de `test` con el listener.
-- El principal de despliegue necesita las operaciones de CloudFormation, recursos del stack, paso de roles, lectura de ECS y ELBv2, consulta de ECR y acceso al prefijo de estado. Para distribuir charts revisa además las operaciones de capas y manifiestos de ECR. El alcance exacto depende de los recursos y de los roles vinculados al servicio disponibles.
-- Para un listener compartido reserva las prioridades del chart y dos adicionales para pruebas progresivas. Limita quién puede enviar las cabeceras de previsualización.
+- Confirm the account, profile, region, budget, test duration and cleanup owner. Use a dedicated test environment.
+- Prepare an ECS cluster, execution and application roles, private regional ECR repositories and a private versioned S3 bucket. Images must serve the configured paths.
+- Check the internal ALB subnets in distinct availability zones, security group rules and an issued ACM certificate covering the test hosts. Verify access from the test client to the listener and from tasks to the registry and logs.
+- Review CloudFormation access, permissions for stack resources and passing roles, ECS and ELBv2 reads, ECR image lookup and access to the state prefix. Check service-linked roles for ECS and Application Auto Scaling. Chart distribution also needs ECR layer and manifest operations.
+- For a shared listener, reserve chart priorities and two additional priorities for progressive delivery. Restrict who can submit the preview headers.
 
-## Ensayo remoto pendiente
+## Remote exercise
 
-Los siguientes ejemplos realizan llamadas reales y pueden generar costes. Ejecútalos únicamente dentro del ensayo AWS autorizado. La primera fase comprueba la identidad y calcula las diferencias. Revisa las salidas antes de crear recursos.
+**These commands access AWS and can incur charges.** Run them only during an authorized sandbox exercise. Check the target identity and inspect the proposed differences first.
 
 ```bash
 kramecs_sandbox() {
-  ./bin/kramecs -C examples/tienda --config destino.local.yaml --env sandbox "$@"
+  ./bin/kramecs -C examples/store --config target.local.yaml --env sandbox "$@"
 }
-kramecs_sandbox diff tienda-sandbox -f valores.local.yaml
+kramecs_sandbox diff store-sandbox -f values.local.yaml
 ```
 
-Una vez acordado el ensayo, estas órdenes crean la release y verifican servicios, rutas y certificados.
+After reviewing the plan, install the release and check its tasks, routes and certificates.
 
 ```bash
-kramecs_sandbox install tienda-sandbox -f valores.local.yaml
-kramecs_sandbox status tienda-sandbox
-kramecs_sandbox test tienda-sandbox
-kramecs_sandbox history tienda-sandbox
+kramecs_sandbox install store-sandbox -f values.local.yaml
+kramecs_sandbox status store-sandbox
+kramecs_sandbox test store-sandbox
+kramecs_sandbox history store-sandbox
 ```
 
-Registra la revisión de base y los digests. Ensaya una nueva versión con `upgrade --atomic`, luego una comprobación que falle de forma controlada. Comprueba en el historial el intento fallido y la recuperación, y repite `test`. Valida la vía Blue/Green o Canary siguiendo la [guía de despliegues](despliegues.md). Una prueba de carga acotada debe verificar métricas reales, escalado y vuelta a la capacidad de reposo.
+Record the baseline revision and digests. Test an update with `upgrade --atomic`, followed by a controlled failed check. Verify the failed attempt and recovery in history and run `test` again. Follow the [rollout guide](deployments.md) for a blue/green or canary transition. Use a bounded load test to measure scaling, service availability, recovery time and the return to idle capacity.
 
-## Cierre
+## Clean up
 
-Comprueba la cuenta y la release antes de la retirada planificada.
+Recheck the account and release before the planned removal.
 
 ```bash
-kramecs_sandbox uninstall tienda-sandbox --yes
-kramecs_sandbox status tienda-sandbox
-kramecs_sandbox history tienda-sandbox
+kramecs_sandbox uninstall store-sandbox --yes
+kramecs_sandbox status store-sandbox
+kramecs_sandbox history store-sandbox
 ```
 
-El historial y sus versiones de S3, los grupos de logs retenidos, las imágenes, los charts y la infraestructura preexistente requieren su propia política de conservación. Revisa el inventario final y los costes. Conserva los resultados sin secretos.
+Review retained S3 versions, log groups, images, charts and any infrastructure provisioned outside the stack. Confirm final inventory and costs. Keep a record of the results without credentials or secret values.

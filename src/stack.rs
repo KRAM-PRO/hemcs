@@ -227,8 +227,8 @@ fn add_service(
             d,
             svc,
             i,
-            t.alb.as_ref().context("Falta alb en el entorno")?,
-            listener.context("Falta listener")?,
+            t.alb.as_ref().context("Missing alb in the environment")?,
+            listener.context("Missing listener")?,
         );
     }
     if let Some(a) = &s.autoscaling {
@@ -255,7 +255,7 @@ pub fn compile(t: &Target, d: &Destination, manifest: &Manifest) -> Result<Value
             &mut tpl,
             t.alb
                 .as_ref()
-                .context("Hay rutas ingress. Configura alb en kramecs.yaml para este entorno")?,
+                .context("Ingress routes require alb in kramecs.yaml for this environment")?,
         ))
     } else {
         None
@@ -264,13 +264,13 @@ pub fn compile(t: &Target, d: &Destination, manifest: &Manifest) -> Result<Value
     for svc in manifest.services() {
         ensure!(
             names.insert(d.service_name(svc.name())),
-            "Dos servicios usarían el mismo nombre físico de ECS"
+            "Two services would share the same physical ECS name"
         );
         add_service(&mut tpl, t, d, svc, alb.as_ref())?;
     }
     ensure!(
         serde_saphyr::to_string(&tpl)?.len() < 51000,
-        "La plantilla supera el límite de CloudFormation para envíos directos"
+        "Template exceeds the CloudFormation limit for direct submissions"
     );
     Ok(tpl)
 }
@@ -316,11 +316,11 @@ mod tests {
 
     #[test]
     fn detach_alb_without_resetting_scaled_capacity() {
-        let path = Path::new("examples/tienda");
+        let path = Path::new("examples/store");
         let chart = Chart::load(path).unwrap();
         let target = Target::load(&path.join("kramecs.yaml"), "dev").unwrap();
-        let d = Destination::new(&target, "dev", "tienda");
-        let (previous, _) = render(path, &chart, "tienda", "dev", &Default::default()).unwrap();
+        let d = Destination::new(&target, "dev", "store");
+        let (previous, _) = render(path, &chart, "store", "dev", &Default::default()).unwrap();
         let mut next = previous.clone();
         let api = next
             .services_mut()

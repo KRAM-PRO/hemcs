@@ -53,10 +53,10 @@ impl Cloud {
             .get_caller_identity()
             .send()
             .await
-            .context("STS no respondió. Comprueba el endpoint y las credenciales")?;
+            .context("STS did not respond. Check the endpoint and credentials")?;
         ensure!(
             id.account() == Some(&target.account),
-            "La cuenta AWS no coincide con kramecs.yaml"
+            "AWS account does not match kramecs.yaml"
         );
         let s3 = s3::Client::from_conf(
             s3::config::Builder::from(&cfg)
@@ -79,7 +79,7 @@ impl Cloud {
         }
         let (repo, tag) = image
             .rsplit_once(':')
-            .context("La imagen requiere un tag o digest")?;
+            .context("Image must include a tag or digest")?;
         if let Some((registry, path)) = repo.split_once('/') {
             let suffix = format!(".dkr.ecr.{}.amazonaws.com", self.target.region);
             if let Some(account) = registry.strip_suffix(&suffix) {
@@ -94,22 +94,22 @@ impl Cloud {
                     .image_ids(id)
                     .send()
                     .await
-                    .context("No se pudo resolver el tag de ECR")?;
+                    .context("Could not resolve the ECR tag")?;
                 let digest = resp
                     .image_details()
                     .first()
                     .and_then(|i| i.image_digest())
-                    .context("ECR no devolvió el digest")?;
+                    .context("ECR returned no digest")?;
                 ensure!(
                     regex::Regex::new(r"^sha256:[0-9a-f]{64}$")?.is_match(digest),
-                    "Digest incorrecto en ECR"
+                    "Invalid ECR digest"
                 );
                 return Ok(format!("{repo}@{digest}"));
             }
         }
         ensure!(
             self.target.endpoint.is_some(),
-            "Para despliegues AWS usa un tag de ECR privado en la región de destino o indica una imagen con @sha256 en el manifiesto"
+            "Use a private ECR tag in the target region or specify an image with @sha256 in the manifest"
         );
         Ok(image.into())
     }
@@ -128,16 +128,16 @@ impl Cloud {
                 return Ok((History::default(), None));
             }
             Err(e) => return Err(e).context(
-                "No se pudo leer el historial de S3. Revisa el bucket y permisos GetObject y ListBucket"
+                "Could not read S3 history. Check the bucket and the GetObject and ListBucket permissions"
             ),
         };
         let etag = obj
             .e_tag()
-            .context("S3 no devolvió el ETag del historial")?
+            .context("S3 returned no history ETag")?
             .to_owned();
         let data = obj.body.collect().await?.into_bytes();
         Ok((
-            serde_saphyr::from_slice(&data).context("Historial YAML no válido")?,
+            serde_saphyr::from_slice(&data).context("Invalid history YAML")?,
             Some(etag),
         ))
     }
@@ -157,10 +157,10 @@ impl Cloud {
             None => req.if_none_match("*"),
         };
         let o = req.send().await.context(
-            "No se pudo guardar en S3. Si cambió el historial, consulta status antes de reintentar",
+            "Could not save history to S3. If the history changed, run status before retrying",
         )?;
         Ok(o.e_tag()
-            .context("S3 no devolvió ETag al escribir")?
+            .context("S3 returned no ETag after the write")?
             .to_owned())
     }
     pub async fn describe(&self) -> Result<Option<Stack>> {
@@ -180,7 +180,7 @@ impl Cloud {
             {
                 Ok(None)
             }
-            Err(e) => Err(e).context("No se pudo consultar CloudFormation"),
+            Err(e) => Err(e).context("Could not query CloudFormation"),
         }
     }
     fn owned(&self, stack: &Stack) -> bool {
@@ -195,17 +195,17 @@ impl Cloud {
         if action == Action::Install {
             ensure!(
                 stack.is_none(),
-                "Ya existe un stack {}. No se adoptan recursos automáticamente",
+                "Stack {} already exists. kramecs cannot adopt existing resources",
                 self.dest.stack
             );
             return Ok(None);
         }
-        let s = stack.context("No existe el stack. Revisa el destino y el historial")?;
-        ensure!(self.owned(&s), "El stack no pertenece a esta release");
+        let s = stack.context("Stack does not exist. Check the target and release history")?;
+        ensure!(self.owned(&s), "Stack belongs to a different release");
         if let Some(id) = &h.stack_id {
             ensure!(
                 s.stack_id() == Some(id),
-                "El stack ha sido sustituido externamente"
+                "Stack was replaced outside kramecs"
             );
         } else {
             ensure!(
@@ -215,7 +215,7 @@ impl Cloud {
                         state(&s),
                         "ROLLBACK_COMPLETE" | "CREATE_FAILED" | "DELETE_FAILED"
                     ),
-                "No hay un stack gestionado por esta release"
+                "This release has no managed stack"
             );
         }
         ensure!(
@@ -227,16 +227,16 @@ impl Cloud {
                     state(&s),
                     "ROLLBACK_COMPLETE" | "CREATE_FAILED" | "DELETE_FAILED"
                 )),
-            "Estado de CloudFormation incompatible: {}",
+            "Incompatible CloudFormation status {}",
             state(&s)
         );
         if let Some(n) = h.pending().and_then(|r| r.recovery_for).or(h.active) {
             ensure!(
                 output(&s, "KramecsRevision") == Some(n.to_string().as_str()),
-                "Revisión distinta en AWS y S3. Comprueba status"
+                "Revisions in AWS and S3 differ. Run status"
             );
         }
-        Ok(Some(s.stack_id().context("Falta StackId")?.to_owned()))
+        Ok(Some(s.stack_id().context("Missing StackId")?.to_owned()))
     }
     fn token(&self, r: &Revision) -> String {
         format!("kramecs-{}-{}", &self.dest.id[..24], r.revision)
@@ -252,7 +252,7 @@ impl Cloud {
         if r.action == Action::Uninstall {
             self.cfn
                 .delete_stack()
-                .stack_name(stack_id.context("Falta StackId")?)
+                .stack_name(stack_id.context("Missing StackId")?)
                 .client_request_token(token)
                 .send()
                 .await?;
@@ -260,11 +260,11 @@ impl Cloud {
             let mut tpl = r
                 .snapshot
                 .as_ref()
-                .context("Falta plantilla")?
+                .context("Missing template")?
                 .template
                 .clone();
             if let Some(old) = previous {
-                let new = r.snapshot.as_ref().context("Falta manifiesto")?;
+                let new = r.snapshot.as_ref().context("Missing manifest")?;
                 crate::stack::prepare_update(
                     &mut tpl,
                     &self.dest.bound(&new.bindings),
@@ -275,10 +275,7 @@ impl Cloud {
             }
             tpl["Outputs"]["KramecsRevision"] = json!({"Value":r.revision.to_string()});
             let body = serde_saphyr::to_string(&tpl)?;
-            ensure!(
-                body.len() <= 51200,
-                "Plantilla de CloudFormation demasiado grande"
-            );
+            ensure!(body.len() <= 51200, "CloudFormation template is too large");
             let tag = Tag::builder()
                 .key("kramecs-owner")
                 .value(&self.dest.id)
@@ -295,7 +292,7 @@ impl Cloud {
             } else {
                 self.cfn
                     .update_stack()
-                    .stack_name(stack_id.context("Falta StackId")?)
+                    .stack_name(stack_id.context("Missing StackId")?)
                     .client_request_token(token)
                     .tags(tag)
                     .template_body(body)
@@ -324,11 +321,9 @@ impl Cloud {
                 .set_services(Some(names))
                 .send()
                 .await
-                .context("Error al consultar los servicios ECS")?;
+                .context("Could not query ECS services")?;
             for svc in response.services() {
-                let name = svc
-                    .service_name()
-                    .context("ECS no devolvió el nombre del servicio")?;
+                let name = svc.service_name().context("ECS returned no service name")?;
                 services.insert(name.to_owned(), svc.clone());
             }
         }
@@ -388,7 +383,7 @@ impl Cloud {
         for svc in snapshot.manifest.services() {
             let key = self.dest.resource(svc.name(), "TaskArn");
             let task =
-                output(stack, &key).with_context(|| format!("CloudFormation no devolvió {key}"))?;
+                output(stack, &key).with_context(|| format!("CloudFormation returned no {key}"))?;
             let Some(live) = services.get(&dest.service_name(svc.name())) else {
                 return Ok(false);
             };
@@ -436,7 +431,7 @@ impl Cloud {
                         .stack_name(&self.dest.stack)
                         .send()
                         .await
-                        .context("No se pudo comprobar el evento de CloudFormation")?;
+                        .context("Could not verify the CloudFormation event")?;
                     let token = self.token(r);
                     if events.stack_events().iter().any(|e| {
                         e.resource_type() == Some("AWS::CloudFormation::Stack")
@@ -447,7 +442,7 @@ impl Cloud {
                             "{}: {}",
                             status,
                             s.stack_status_reason()
-                                .unwrap_or("consulta los eventos de CloudFormation")
+                                .unwrap_or("check CloudFormation events")
                         )));
                     }
                 }
@@ -456,9 +451,9 @@ impl Cloud {
                     && output(s, "KramecsRevision") == Some(&expected)
                     && self.owned(s)
                 {
-                    let snapshot = r.snapshot.as_ref().context("Falta la revisión")?;
+                    let snapshot = r.snapshot.as_ref().context("Missing revision")?;
                     if self.stable(s, snapshot).await? {
-                        return Ok(Ok(Some(s.stack_id().context("Falta StackId")?.into())));
+                        return Ok(Ok(Some(s.stack_id().context("Missing StackId")?.into())));
                     }
                 }
             } else if r.action == Action::Uninstall {
@@ -466,7 +461,7 @@ impl Cloud {
             }
             if start.elapsed() >= Duration::from_secs(timeout) {
                 bail!(
-                    "Se agotó la espera sin confirmar la revisión {}. Conservada como pendiente. Consulta status y ejecuta resume",
+                    "Timed out waiting for revision {}. It remains pending. Run status and then resume",
                     r.revision
                 );
             }

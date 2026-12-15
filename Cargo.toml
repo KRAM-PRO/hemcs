@@ -1,8 +1,8 @@
 [package]
 name = "kramecs"
-version = "1.0.0"
+version = "1.0.1"
 edition = "2024"
-description = "Releases para Amazon ECS Fargate con plantillas Jinja y CloudFormation"
+description = "Manage Amazon ECS Fargate releases with YAML, Jinja and CloudFormation"
 
 [dependencies]
 anyhow = "1"

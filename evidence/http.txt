@@ -1,49 +1,49 @@
-kramecs-dev-tienda-8088b2c9db0d · Install · revisión 1
-OK · web · Docker · destino HTTP healthy
-OK · api · Docker · destino HTTP healthy
-OK · worker · Docker · sin grupo de destino
+kramecs-dev-store-caa451d4a06c · Install · revision 1
+OK · web · Docker · healthy target
+OK · api · Docker · healthy target
+OK · worker · Docker · no target group
 OK · GET / · Host ALB · HTTP 200 · web
 OK · GET /assets/logo.svg · Host ALB · HTTP 200 · web
 OK · GET /api/ · Host ALB · HTTP 200 · api
-OK · GET /api/productos/42?moneda=EUR&idioma=es · Host ALB · HTTP 200 · api
-OK · POST /api/pedidos?prueba=1 · Host ALB · HTTP 200 · api
+OK · GET /api/products/42?currency=EUR&language=en · Host ALB · HTTP 200 · api
+OK · POST /api/orders?test=1 · Host ALB · HTTP 200 · api
 OK · GET /api · Host ALB · HTTP 200 · web
 OK · GET /apiary · Host ALB · HTTP 200 · web
-OK · GET /worker/tarea · Host ALB · HTTP 200 · web
-kramecs-dev-tienda-8088b2c9db0d · Upgrade · revisión 2
-OK · web · Docker · destino HTTP healthy
-OK · api · Docker · destino HTTP healthy
-OK · worker · Docker · sin grupo de destino
-OK · GET /v2/productos · Host tienda.test · HTTP 200 · api
-OK · GET /api/productos · Host tienda.test · HTTP 200 · web
-OK · GET / · Host tienda.test · HTTP 200 · web
-OK · GET /v2/productos · Host otro.test · HTTP 404 · 404
-kramecs-dev-tienda-8088b2c9db0d · Rollback · revisión 3
-OK · web · Docker · destino HTTP healthy
-OK · api · Docker · destino HTTP healthy
-OK · worker · Docker · sin grupo de destino
-OK · GET /api/productos · Host ALB · HTTP 200 · api
-OK · GET /v2/productos · Host ALB · HTTP 200 · web
+OK · GET /worker/job · Host ALB · HTTP 200 · web
+kramecs-dev-store-caa451d4a06c · Upgrade · revision 2
+OK · web · Docker · healthy target
+OK · api · Docker · healthy target
+OK · worker · Docker · no target group
+OK · GET /v2/products · Host store.test · HTTP 200 · api
+OK · GET /api/products · Host store.test · HTTP 200 · web
+OK · GET / · Host store.test · HTTP 200 · web
+OK · GET /v2/products · Host other.test · HTTP 404 · 404
+kramecs-dev-store-caa451d4a06c · Rollback · revision 3
+OK · web · Docker · healthy target
+OK · api · Docker · healthy target
+OK · worker · Docker · no target group
+OK · GET /api/products · Host ALB · HTTP 200 · api
+OK · GET /v2/products · Host ALB · HTTP 200 · web
 OK · GET / · Host ALB · HTTP 200 · web
-OK · 15 peticiones verificadas en el listener y los registros de Docker
-OK · preUpgrade impidió aplicar la revisión
-OK · detectado un destino no saludable
-OK · 503 de API, recuperación desde la revisión 3
-OK · 200 del servicio equivocado, recuperación desde la revisión 5
-kramecs-dev-tienda-8088b2c9db0d · Upgrade · revisión 8
-kramecs-dev-tienda-8088b2c9db0d · Rollback · revisión 9
-OK · Blue/Green aislado y cancelado
-kramecs-dev-tienda-8088b2c9db0d · Upgrade · revisión 10
-kramecs-dev-tienda-8088b2c9db0d · Upgrade · revisión 11
-OK · Canary al 40 % · 28 peticiones a la candidata y 52 a la estable
-kramecs-dev-tienda-8088b2c9db0d · Upgrade · revisión 12
-OK · promoción sin volver a crear la revisión al repetir upgrade
-kramecs-dev-tienda-8088b2c9db0d · Rollback · revisión 13
-OK · restauración de la versión original después de la promoción
-kramecs-dev-tienda-8088b2c9db0d · Upgrade · revisión 14
-kramecs-dev-tienda-8088b2c9db0d · Upgrade · revisión 15
-OK · promoción directa Blue/Green
-OK · fallo de transporte y resume sin reenviar la actualización
-OK · fallo de postUpgrade y rollback verificado con la versión promovida
-kramecs-dev-tienda-8088b2c9db0d · Uninstall · revisión 19
-OK · desinstalación sin tareas, destinos ni ALB activos
+OK · 15 requests verified against the listener and Docker logs
+OK · preUpgrade prevented the update
+OK · detected an unhealthy target
+OK · API returned 503, recovered from revision 3
+OK · wrong service returned 200, recovered from revision 5
+kramecs-dev-store-caa451d4a06c · Upgrade · revision 8
+kramecs-dev-store-caa451d4a06c · Rollback · revision 9
+OK · isolated and aborted a blue/green deployment
+kramecs-dev-store-caa451d4a06c · Upgrade · revision 10
+kramecs-dev-store-caa451d4a06c · Upgrade · revision 11
+OK · 40% canary · 36 requests to the candidate and 44 to the stable service
+kramecs-dev-store-caa451d4a06c · Upgrade · revision 12
+OK · repeating upgrade after promotion did not create another revision
+kramecs-dev-store-caa451d4a06c · Rollback · revision 13
+OK · restored the original version after promotion
+kramecs-dev-store-caa451d4a06c · Upgrade · revision 14
+kramecs-dev-store-caa451d4a06c · Upgrade · revision 15
+OK · direct blue/green promotion
+OK · resumed after a transport failure without resubmitting the update
+OK · postUpgrade failed and rollback to the promoted version passed verification
+kramecs-dev-store-caa451d4a06c · Uninstall · revision 19
+OK · uninstalled with no active tasks, targets or ALB

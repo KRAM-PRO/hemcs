@@ -4,11 +4,11 @@ services:
       APP_ENV: prod
     replicas: 2
     ingress:
-      host: tienda.example.com
+      host: store.example.com
     autoscaling:
       min: 2
       max: 10
       targetMemory: 80
   web:
     ingress:
-      host: tienda.example.com
+      host: store.example.com

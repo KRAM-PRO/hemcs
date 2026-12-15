@@ -1,0 +1,29 @@
+Loaded image: kram-pro/kramecs:1.0.1-arm64
+linux/arm64 65532:65532 /work
+OK · docker-arm64 · linux/arm64 · version, lint, offline stack match
+Loaded image: kram-pro/kramecs:1.0.1-amd64
+linux/amd64 65532:65532 /work
+OK · docker-amd64 · linux/amd64 · version, lint, offline stack match
+Loaded image: kram-pro/kramecs:1.0.1
+linux/arm64 65532:65532 /work
+OK · oci-multiarch · linux/arm64 · version, lint, offline stack match
+linux/amd64 65532:65532 /work
+OK · oci-multiarch · linux/amd64 · version, lint, offline stack match
+
+OCI · linux/arm64 · HTTP · Floci and Docker
+kramecs-dev-store-caa451d4a06c · Install · revision 1
+kramecs-dev-store-caa451d4a06c · Upgrade · revision 2
+kramecs-dev-store-caa451d4a06c · Rollback · revision 3
+OK · 15 requests verified against the listener and Docker logs
+kramecs-dev-store-caa451d4a06c · Uninstall · revision 4
+OK · uninstalled with no active tasks, targets or ALB
+
+OCI · linux/amd64 · HTTPS · Floci and Docker
+kramecs-dev-store-caa451d4a06c · Install · revision 1
+OK · TLS rejected invalid.test before sending HTTP
+kramecs-dev-store-caa451d4a06c · Upgrade · revision 2
+kramecs-dev-store-caa451d4a06c · Rollback · revision 3
+OK · TLS rejected invalid.test before sending HTTP
+OK · 15 requests verified against the listener and Docker logs
+kramecs-dev-store-caa451d4a06c · Uninstall · revision 4
+OK · uninstalled with no active tasks, targets or ALB

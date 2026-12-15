@@ -9,5 +9,5 @@ port: 80
 environment:
   LOG_LEVEL: info
 secrets: {}
-# En secrets se indican ARN de Secrets Manager o de Parameter Store.
-# DB_PASSWORD: arn:aws:ssm:eu-west-1:123456789012:parameter/pedidos/db
+# Use Secrets Manager or Parameter Store ARNs in secrets.
+# DB_PASSWORD: arn:aws:ssm:eu-west-1:123456789012:parameter/orders/db

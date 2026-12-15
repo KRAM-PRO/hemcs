@@ -29,29 +29,26 @@ fn ok(dir: &Path, args: &[&str]) -> Value {
 }
 fn project() -> TempDir {
     let dir = tempdir().unwrap();
-    ok(dir.path(), &["create", "tienda"]);
+    ok(dir.path(), &["create", "store"]);
     dir
 }
 
 #[test]
 fn scaffold_wont_overwrite() {
     let t = project();
-    let f = t.path().join("tienda/Chart.yaml");
+    let f = t.path().join("store/Chart.yaml");
     fs::write(&f, "personal").unwrap();
-    assert!(!run(t.path(), &["create", "tienda"]).status.success());
+    assert!(!run(t.path(), &["create", "store"]).status.success());
     assert_eq!(fs::read_to_string(f).unwrap(), "personal");
 }
 
 #[test]
 fn offline_template_and_dry_run_match() {
     let t = project();
-    let p = t.path().join("tienda");
+    let p = t.path().join("store");
     assert_eq!(ok(&p, &["lint"])["valid"], true);
     let out = ok(&p, &["template"]);
-    assert_eq!(
-        out,
-        ok(&p, &["upgrade", "tienda", "--install", "--dry-run"])
-    );
+    assert_eq!(out, ok(&p, &["upgrade", "store", "--install", "--dry-run"]));
     let svc = &out["Resources"]["Service"]["Properties"];
     assert_eq!(svc["LaunchType"], "FARGATE");
     assert_eq!(
@@ -67,7 +64,7 @@ fn offline_template_and_dry_run_match() {
 #[test]
 fn overlays_and_typed_overrides() {
     let t = project();
-    let p = t.path().join("tienda");
+    let p = t.path().join("store");
     fs::write(
         p.join("extra.yaml"),
         "environment:\n  MODE: test\nreplicas: 2\n",
@@ -77,7 +74,7 @@ fn overlays_and_typed_overrides() {
         &p,
         &[
             "template",
-            "otro",
+            "other",
             "--env",
             "prod",
             "--manifest",
@@ -97,12 +94,12 @@ fn overlays_and_typed_overrides() {
         m["spec"]["image"],
         "public.ecr.aws/docker/library/nginx:001"
     );
-    assert_eq!(m["metadata"]["name"], "otro");
+    assert_eq!(m["metadata"]["name"], "other");
 }
 #[test]
 fn bad_input_fails_offline() {
     let t = project();
-    let p = t.path().join("tienda");
+    let p = t.path().join("store");
     for kv in [
         "memory=123",
         "replicas=-1",
@@ -119,7 +116,7 @@ fn bad_input_fails_offline() {
 #[test]
 fn jinja_is_strict_and_manifest_typed() {
     let t = project();
-    let p = t.path().join("tienda");
+    let p = t.path().join("store");
     let file = p.join("templates/service.yaml");
     let original = fs::read_to_string(&file).unwrap();
     for invalid in ["  typo: true", "  port2: {{ values.undefined }}"] {
@@ -130,7 +127,7 @@ fn jinja_is_strict_and_manifest_typed() {
 #[test]
 fn secret_references_and_environment_are_separate() {
     let t = project();
-    let p = t.path().join("tienda");
+    let p = t.path().join("store");
     let out = ok(
         &p,
         &[
@@ -160,8 +157,8 @@ fn secret_references_and_environment_are_separate() {
 #[test]
 fn no_remote_emulator_or_unconfirmed_deletion() {
     let t = project();
-    let p = t.path().join("tienda");
-    assert!(String::from_utf8_lossy(&run(&p, &["uninstall", "tienda"]).stderr).contains("--yes"));
+    let p = t.path().join("store");
+    assert!(String::from_utf8_lossy(&run(&p, &["uninstall", "store"]).stderr).contains("--yes"));
     let cfg = p.join("kramecs.yaml");
     let raw = fs::read_to_string(&cfg).unwrap();
     fs::write(&cfg, raw.replace("127.0.0.1", "192.0.2.1")).unwrap();
@@ -170,14 +167,14 @@ fn no_remote_emulator_or_unconfirmed_deletion() {
 
 fn multi_project() -> TempDir {
     let t = tempdir().unwrap();
-    ok(t.path(), &["create", "tienda", "--multi"]);
+    ok(t.path(), &["create", "store", "--multi"]);
     t
 }
 
 #[test]
 fn three_services_share_one_listener_with_only_two_routes() {
     let t = multi_project();
-    let p = t.path().join("tienda");
+    let p = t.path().join("store");
     let tpl = ok(&p, &["template"]);
     let r = &tpl["Resources"];
     assert_eq!(r["Alb"]["Properties"]["Scheme"], "internal");
@@ -227,7 +224,7 @@ fn three_services_share_one_listener_with_only_two_routes() {
 #[test]
 fn external_listener_routes_with_host_and_multiple_policies() {
     let t = multi_project();
-    let p = t.path().join("tienda");
+    let p = t.path().join("store");
     let tpl = ok(&p, &["template", "--env", "prod"]);
     let r = &tpl["Resources"];
     assert!(r.get("Alb").is_none() && r.get("Listener").is_none());
@@ -240,14 +237,14 @@ fn external_listener_routes_with_host_and_multiple_policies() {
     );
     assert_eq!(
         r["RuleApi"]["Properties"]["Conditions"][1]["Values"][0],
-        "tienda.example.com"
+        "store.example.com"
     );
     let name = r["ServiceApi"]["Properties"]["ServiceName"]
         .as_str()
         .unwrap();
     assert_eq!(
         r["ScalableTargetApi"]["Properties"]["ResourceId"],
-        format!("service/produccion/{name}")
+        format!("service/production/{name}")
     );
     assert_eq!(r["ScalableTargetApi"]["Properties"]["MaxCapacity"], 10);
     for (metric, target) in [("CPU", 60), ("Memory", 80)] {
@@ -262,7 +259,7 @@ fn external_listener_routes_with_host_and_multiple_policies() {
 #[test]
 fn tls_uses_acm_certificate_and_https() {
     let t = multi_project();
-    let p = t.path().join("tienda");
+    let p = t.path().join("store");
     let path = p.join("kramecs.yaml");
     let s=fs::read_to_string(&path).unwrap().replace("scheme: internal","scheme: internal\n      certificateArn: arn:aws:acm:us-east-1:000000000000:certificate/01234567-89ab-cdef-0123-456789abcdef");
     fs::write(&path, s).unwrap();
@@ -276,7 +273,7 @@ fn tls_uses_acm_certificate_and_https() {
 #[test]
 fn incompatible_ingress_or_policy_fails_lint() {
     let t = multi_project();
-    let p = t.path().join("tienda");
+    let p = t.path().join("store");
     for kv in [
         "services.web.ingress.priority=10",
         "services.web.ingress.path=/api/*",
@@ -304,7 +301,7 @@ fn incompatible_ingress_or_policy_fails_lint() {
 #[test]
 fn legacy_service_keeps_ids_after_adding_another_file() {
     let t = project();
-    let p = t.path().join("tienda");
+    let p = t.path().join("store");
     let before = ok(&p, &["template"]);
     let second = p.join("templates/background.yml");
     let text = fs::read_to_string(p.join("templates/service.yaml")).unwrap();
@@ -324,7 +321,7 @@ fn legacy_service_keeps_ids_after_adding_another_file() {
 #[test]
 fn removing_routes_and_scaling_releases_resources() {
     let t = multi_project();
-    let p = t.path().join("tienda");
+    let p = t.path().join("store");
     let out = ok(
         &p,
         &[
@@ -347,7 +344,7 @@ fn removing_routes_and_scaling_releases_resources() {
 #[test]
 fn check_and_hook_validation() {
     let t = multi_project();
-    let p = t.path().join("tienda");
+    let p = t.path().join("store");
     for kv in [
         "services.api.checks=[{path: //example.com}]",
         "services.api.checks=[{path: /, timeoutSeconds: 0}]",
@@ -372,7 +369,7 @@ fn check_and_hook_validation() {
 #[test]
 fn local_dependencies_are_versioned_and_overridable() {
     let tmp = project();
-    let p = tmp.path().join("tienda");
+    let p = tmp.path().join("store");
     fs::create_dir(p.join("charts")).unwrap();
     ok(&p, &["create", "charts/shop", "--multi"]);
     let mut meta = fs::read_to_string(p.join("Chart.yaml")).unwrap();
@@ -401,9 +398,31 @@ fn local_dependencies_are_versioned_and_overridable() {
 #[test]
 fn package_is_offline_and_never_overwrites() {
     let tmp = multi_project();
-    let p = tmp.path().join("tienda");
+    let p = tmp.path().join("store");
     fs::remove_file(p.join("kramecs.yaml")).unwrap();
     let a = ok(&p, &["package"]);
     assert!(a["digest"].as_str().unwrap().starts_with("sha256:"));
     assert!(!run(&p, &["package"]).status.success());
+}
+
+#[test]
+fn english_help_and_errors_preserve_machine_readable_output() {
+    let dir = project();
+    let chart = dir.path().join("store");
+    let help = run(&chart, &["upgrade", "--help"]);
+    assert!(help.status.success());
+    let text = String::from_utf8(help.stdout).unwrap();
+    for phrase in [
+        "Update a release",
+        "PATH=VALUE",
+        "PATH=TEXT",
+        "Release name",
+    ] {
+        assert!(text.contains(phrase), "missing {phrase} in {text}");
+    }
+    let failure = run(&chart, &["lint", "--env", "missing"]);
+    assert!(!failure.status.success());
+    assert!(failure.stdout.is_empty());
+    assert!(String::from_utf8_lossy(&failure.stderr).contains("Unknown environment missing"));
+    assert_eq!(ok(&chart, &["lint"])["valid"], true);
 }

@@ -5,11 +5,11 @@ cd "$(dirname "$0")/.."
 case "$*" in
     "") scheme=http; port=80 ;;
     --https) scheme=https; port=443; command -v openssl >/dev/null ;;
-    *) echo "Uso: bash tests/floci-http.sh [--https]" >&2; exit 2 ;;
+    *) echo "Usage: bash tests/floci-http.sh [--https]" >&2; exit 2 ;;
 esac
 for dependency in docker curl aws jq; do command -v "$dependency" >/dev/null; done
 tool="${KRAMECS_BIN:-$PWD/bin/kramecs}"
-[[ -x "$tool" ]] || { echo "Indica KRAMECS_BIN con la ruta del ejecutable." >&2; exit 1; }
+[[ -x "$tool" ]] || { echo "Set KRAMECS_BIN to the executable path." >&2; exit 1; }
 tmp="$(mktemp -d)"
 run="kramecs-http-$(date +%s)-$$"
 image="kramecs-http:$run"
@@ -26,7 +26,7 @@ cleanup() {
     set +e
     if [[ -n "$floci" ]]; then
         if [[ "$rc" -ne 0 ]]; then
-            echo "Diagnóstico de esta prueba" >&2
+            echo "Test diagnostics" >&2
             docker logs --tail 45 "$floci" >&2
             docker ps -a --filter "ancestor=$image" --format '{{.ID}} {{.Status}}' >&2
         fi
@@ -65,7 +65,7 @@ docker build --network=none --pull=false --label "kramecs.test=$run" -q -t "$ima
 net="$(docker network create "$run")"
 if [[ "$registry_test" == 1 ]]; then
     if [[ -n "$(docker volume ls -q --filter name=ecr-registry-data)" ]]; then
-        echo "Ya hay datos de ECR de Floci. Usa un motor aislado para esta prueba." >&2; exit 1
+        echo "Floci ECR data already exists. Use an isolated Docker engine for this test." >&2; exit 1
     fi
     registry_opts=(-e "FLOCI_SERVICES_ECR_REGISTRY_CONTAINER_NAME=$run-registry" -e "FLOCI_SERVICES_ECR_DOCKER_NETWORK=$run")
     if [[ -n "${REGISTRY_LINUX_BIN:-}" ]]; then
@@ -85,7 +85,7 @@ if [[ -n "${FLOCI_LINUX_BIN:-}" ]]; then
     case "$(docker info --format '{{.Architecture}}')" in
         arm64|aarch64) hash=379c7f9f40c31bb267af87478d85caff659ae1fa77fd1523e83763bbbe5a97fa ;;
         amd64|x86_64) hash=ce417f693d03c28efb4f12048c3e60d48c14816d413e36a245c6e44624d8ecc1 ;;
-        *) echo "Arquitectura de Docker no admitida" >&2; exit 1 ;;
+        *) echo "Unsupported Docker architecture" >&2; exit 1 ;;
     esac
     [[ -x "$FLOCI_LINUX_BIN" && "$FLOCI_LINUX_BIN" == /* ]] || exit 1
     printf '%s  %s\n' "$hash" "$FLOCI_LINUX_BIN" | shasum -a 256 -c -
@@ -117,7 +117,7 @@ for _ in {1..100}; do
     sleep 0.3
 done
 curl -q --noproxy '*' -fsS --max-time 3 "$endpoint/_localstack/health" >/dev/null
-echo "Floci 2.7.0 · API $endpoint · listener ALB $listener · ECS con Docker"
+echo "Floci 2.7.0 · API $endpoint · ALB listener $listener · ECS with Docker"
 isolated() {
     env -i PATH="$PATH" HOME="$tmp" AWS_CONFIG_FILE=/dev/null AWS_SHARED_CREDENTIALS_FILE=/dev/null \
         AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test AWS_DEFAULT_REGION=us-east-1 \
@@ -128,8 +128,8 @@ local_aws() {
 }
 k() {
     local envs=("KRAMECS_TEST_ADDR=$address")
-    if [[ "$scheme" == https ]]; then envs+=("KRAMECS_TEST_CA=$tmp/ca.pem" KRAMECS_TEST_HOST=tienda.test); fi
-    isolated "${envs[@]}" "$tool" -C examples/tienda --config "$tmp/kramecs.yaml" --env dev --timeout 50 "$@"
+    if [[ "$scheme" == https ]]; then envs+=("KRAMECS_TEST_CA=$tmp/ca.pem" KRAMECS_TEST_HOST=store.test); fi
+    isolated "${envs[@]}" "$tool" -C examples/store --config "$tmp/kramecs.yaml" --env dev --timeout 50 "$@"
 }
 [[ "$(local_aws sts get-caller-identity --query Account)" == 000000000000 ]]
 local_aws ecs create-cluster --cluster-name demo >/dev/null
@@ -143,15 +143,15 @@ task_sg="$(local_aws ec2 create-security-group --group-name demo-task --descript
 local_aws ec2 authorize-security-group-ingress --group-id "$task_sg" --protocol tcp --port 80 --source-group "$alb_sg" >/dev/null
 sed -e "s|http://127.0.0.1:4566|$endpoint|" -e "s/vpc-aaaaaaaa/$vpc/" -e "s/subnet-aaaaaaaa/$net1/" \
     -e "s/subnet-bbbbbbbb/$net2/" -e "s/sg-aaaaaaaa/$alb_sg/" -e "s/sg-bbbbbbbb/$task_sg/" \
-    -e '/^  prod:$/,$d' examples/tienda/kramecs.yaml > "$tmp/kramecs.yaml"
+    -e '/^  prod:$/,$d' examples/store/kramecs.yaml > "$tmp/kramecs.yaml"
 if [[ "$registry_test" == 1 ]]; then
     source tests/http/registry.sh
     exit 0
 fi
 if [[ "$scheme" == https ]]; then
     # Both names are covered so the ALB's negative host rule is tested after TLS.
-    cert="$(local_aws acm request-certificate --domain-name tienda.test \
-        --subject-alternative-names otro.test --validation-method DNS --query CertificateArn)"
+    cert="$(local_aws acm request-certificate --domain-name store.test \
+        --subject-alternative-names other.test --validation-method DNS --query CertificateArn)"
     local_aws acm get-certificate --certificate-arn "$cert" --output json > "$tmp/acm.json"
     jq -er .CertificateChain "$tmp/acm.json" > "$tmp/ca.pem"
     jq -er .Certificate "$tmp/acm.json" > "$tmp/leaf.pem"
@@ -159,7 +159,7 @@ if [[ "$scheme" == https ]]; then
 fi
 values=(-f tests/http/values.yaml)
 for component in api web worker; do values+=(--set-string "services.$component.image=$image"); done
-k install tienda "${values[@]}"
+k install store "${values[@]}"
 dns="$(local_aws elbv2 describe-load-balancers --query 'LoadBalancers[0].DNSName')"
 [[ -n "$dns" && "$dns" != None ]]
 die() { echo "ERROR · $*" >&2; exit 1; }
@@ -168,7 +168,7 @@ die() { echo "ERROR · $*" >&2; exit 1; }
 echo "ALB $dns"
 default_host="$dns"
 if [[ "$scheme" == https ]]; then
-    default_host=tienda.test
+    default_host=store.test
     lb="$(local_aws elbv2 describe-load-balancers --query 'LoadBalancers[0].LoadBalancerArn')"
     local_aws elbv2 describe-listeners --load-balancer-arn "$lb" --output json |
         jq -e --arg arn "$cert" '.Listeners | length == 1 and (.[0] |
@@ -178,7 +178,7 @@ fi
 [[ "$(local_aws elbv2 describe-load-balancers --query 'length(LoadBalancers)')" == 1 ]]
 # Identify the three services and their target groups through ECS itself.
 services=($(local_aws ecs list-services --cluster demo --query 'serviceArns[]'))
-[[ ${#services[@]} == 3 ]] || die 'Se esperaban tres servicios'
+[[ ${#services[@]} == 3 ]] || die 'Expected three services'
 local_aws ecs describe-services --cluster demo --services "${services[@]}" \
     --output json > "$tmp/services.json"
 for role in api web worker; do
@@ -204,7 +204,7 @@ healthy() {
             .Target.Id' <<< "$target" > "$tmp/$role.ip"; then return 0; fi
         sleep 1
     done
-    die "Grupo de $role sin un destino sano. $target"
+    die "No healthy target in the $role group. $target"
 }
 identify() {
     local cid role token ip count=0
@@ -215,39 +215,39 @@ identify() {
         docker logs "$cid" > "$tmp/startup"
         role="$(jq -sr 'map(select(.ready))[0].service' "$tmp/startup")"
         token="$(jq -sr 'map(select(.ready))[0].instance' "$tmp/startup")"
-        [[ "$role" =~ ^(api|web|worker)$ && "$token" =~ ^[0-9a-f]{24}$ ]] || die "Identidad ausente en $cid"
-        [[ ! -s "$tmp/$role.instance" ]] || die "Contenedor inesperado de $role"
+        [[ "$role" =~ ^(api|web|worker)$ && "$token" =~ ^[0-9a-f]{24}$ ]] || die "Missing identity in $cid"
+        [[ ! -s "$tmp/$role.instance" ]] || die "Unexpected container for $role"
         echo "$token" > "$tmp/$role.instance"
         echo "$cid" > "$tmp/$role.cid"
         if [[ "$role" != worker ]]; then
             ip="$(cat "$tmp/$role.ip")"
             docker inspect "$cid" | jq -e --arg ip "$ip" \
                 '.[0].NetworkSettings.Networks | any(.[]; .IPAddress == $ip)' >/dev/null ||
-                die "La IP de $role en el grupo de destino no pertenece al contenedor $cid"
-            echo "OK · $role · Docker $cid · destino $ip:80 healthy"
+                die "Target IP for $role does not belong to container $cid"
+            echo "OK · $role · Docker $cid · target $ip:80 healthy"
         else
-            echo "OK · $role · Docker $cid · sin grupo de destino"
+            echo "OK · $role · Docker $cid · no target group"
         fi
         count=$((count+1))
     done
-    [[ "$count" == 3 ]] || die "Hay $count contenedores en ejecución"
+    [[ "$count" == 3 ]] || die "Found $count running containers"
 }
 
 verify_tls() {
     local fingerprint served rc
     fingerprint="$(openssl x509 -in "$tmp/leaf.pem" -noout -fingerprint -sha256)"
-    openssl s_client -connect "$address" -servername tienda.test -CAfile "$tmp/ca.pem" \
-        -verify_hostname tienda.test -verify_return_error </dev/null > "$tmp/handshake" 2>"$tmp/ssl.log" ||
-        { cat "$tmp/ssl.log" >&2; die "Negociación TLS fallida"; }
+    openssl s_client -connect "$address" -servername store.test -CAfile "$tmp/ca.pem" \
+        -verify_hostname store.test -verify_return_error </dev/null > "$tmp/handshake" 2>"$tmp/ssl.log" ||
+        { cat "$tmp/ssl.log" >&2; die "TLS handshake failed"; }
     served="$(openssl x509 -in "$tmp/handshake" -noout -fingerprint -sha256)"
-    [[ "$served" == "$fingerprint" ]] || die 'El certificado presentado difiere del emitido por ACM'
-    echo "OK · HTTPS 443 · cadena, nombre y huella SHA-256 del certificado de ACM local"
+    [[ "$served" == "$fingerprint" ]] || die 'Served certificate differs from the one issued by ACM'
+    echo "OK · HTTPS 443 · local ACM certificate chain, host and SHA-256 fingerprint"
     rc=0
     curl -q -sS --noproxy '*' --max-time 6 --cacert "$tmp/ca.pem" \
-        --resolve "invalido.test:$local_port:127.0.0.1" "https://invalido.test:$local_port/" \
+        --resolve "invalid.test:$local_port:127.0.0.1" "https://invalid.test:$local_port/" \
         -o /dev/null 2>"$tmp/negative" || rc=$?
-    [[ "$rc" == 60 ]] || { cat "$tmp/negative" >&2; die "Se esperaba rechazo por nombre de certificado. curl=$rc"; }
-    echo "OK · TLS rechazó invalido.test antes de enviar HTTP"
+    [[ "$rc" == 60 ]] || { cat "$tmp/negative" >&2; die "Expected certificate hostname rejection. curl=$rc"; }
+    echo "OK · TLS rejected invalid.test before sending HTTP"
 }
 total=0
 probe() {
@@ -265,24 +265,24 @@ probe() {
         -X "$method" -H "Host: $host" -H "X-Kramecs-Probe: $marker" \
         ${args[@]+"${args[@]}"} "$url$uri")"
     if [[ "$expected" == 404 ]]; then
-        [[ "$code" == 404 && "$(cat "$tmp/reply")" == 'Not found' ]] || die "Se esperaba 404 del ALB en $uri. HTTP $code"
+        [[ "$code" == 404 && "$(cat "$tmp/reply")" == 'Not found' ]] || die "Expected an ALB 404 at $uri. HTTP $code"
     else
         instance="$(cat "$tmp/$expected.instance")"
-        [[ "$code" == 200 ]] || die "HTTP $code en $uri. $(cat "$tmp/reply")"
+        [[ "$code" == 200 ]] || die "HTTP $code at $uri. $(cat "$tmp/reply")"
         jq -e --arg role "$expected" --arg id "$instance" --arg uri "$uri" \
             --arg method "$method" --arg body "$body" --arg marker "$marker" \
             '.service == $role and .instance == $id and .method == $method and
              .path == $uri and .body == $body and .probe == $marker' "$tmp/reply" >/dev/null ||
-            die "Se esperaba $expected en $uri. $(cat "$tmp/reply")"
+            die "Expected $expected at $uri. $(cat "$tmp/reply")"
     fi
     # Match the unique request ID in exactly one Docker log (zero for a fixed 404).
     for role in api web worker; do
         seen="$(docker logs "$(cat "$tmp/$role.cid")" |
             jq -s --arg marker "$marker" 'map(select(.probe == $marker)) | length')"
         if [[ "$role" == "$expected" ]]; then
-            [[ "$seen" == 1 ]] || die "Falta la petición o está duplicada en $role"
+            [[ "$seen" == 1 ]] || die "Missing or duplicate request in $role"
         else
-            [[ "$seen" == 0 ]] || die "La petición llegó también a $role"
+            [[ "$seen" == 0 ]] || die "Request also reached $role"
         fi
     done
     echo "OK · $method $uri · Host ${host/$dns/ALB} · HTTP $code · $expected"
@@ -290,42 +290,42 @@ probe() {
 
 identify
 if [[ "$scheme" == https ]]; then verify_tls; fi
-k test tienda
+k test store
 probe web GET /
 probe web GET /assets/logo.svg
 probe api GET /api/
-probe api GET '/api/productos/42?moneda=EUR&idioma=es'
-probe api POST '/api/pedidos?prueba=1' "$default_host" '{"sku":"123","cantidad":2}'
+probe api GET '/api/products/42?currency=EUR&language=en'
+probe api POST '/api/orders?test=1' "$default_host" '{"sku":"123","cantidad":2}'
 probe web GET /api
 probe web GET /apiary
-probe web GET /worker/tarea
+probe web GET /worker/job
 
-echo 'Cambio de ruta y restricción por host'
-k upgrade tienda "${values[@]}" --set-string 'services.api.ingress.path=/v2/*' \
+echo 'Changing the route and restricting the host'
+k upgrade store "${values[@]}" --set-string 'services.api.ingress.path=/v2/*' \
     --set "services.api.checks=[{path: /v2/check, contains: 'api'}]" \
-    --set-string 'services.api.ingress.host=tienda.test' --set-string 'services.web.ingress.host=tienda.test'
+    --set-string 'services.api.ingress.host=store.test' --set-string 'services.web.ingress.host=store.test'
 identify
-k test tienda
-probe api GET /v2/productos tienda.test
-probe web GET /api/productos tienda.test
-probe web GET / tienda.test
-probe 404 GET /v2/productos otro.test
+k test store
+probe api GET /v2/products store.test
+probe web GET /api/products store.test
+probe web GET / store.test
+probe 404 GET /v2/products other.test
 
-echo 'Rollback de la revisión 1'
-k rollback tienda 1
+echo 'Rolling back to revision 1'
+k rollback store 1
 identify
 if [[ "$scheme" == https ]]; then verify_tls; fi
-probe api GET /api/productos
-probe web GET /v2/productos
+probe api GET /api/products
+probe web GET /v2/products
 probe web GET /
-echo "OK · $total peticiones verificadas en el listener y los registros de Docker"
+echo "OK · $total requests verified against the listener and Docker logs"
 if [[ "${KRAMECS_EXTENDED:-0}" == 1 ]]; then
     source tests/http/releases.sh
 fi
-k uninstall tienda --yes
+k uninstall store --yes
 if [[ "$scheme" == https ]]; then local_aws acm delete-certificate --certificate-arn "$cert"; fi
 [[ "$(local_aws elbv2 describe-load-balancers --query 'length(LoadBalancers)')" == 0 ]]
 [[ "$(local_aws elbv2 describe-target-groups --query 'length(TargetGroups)')" == 0 ]]
 [[ "$(local_aws ecs list-tasks --cluster demo --query 'length(taskArns)')" == 0 ]]
-[[ -z "$(docker ps --filter "ancestor=$image" -q)" ]] || die 'Quedan contenedores ECS activos'
-echo 'OK · desinstalación sin tareas, destinos ni ALB activos'
+[[ -z "$(docker ps --filter "ancestor=$image" -q)" ]] || die 'ECS containers still running'
+echo 'OK · uninstalled with no active tasks, targets or ALB'

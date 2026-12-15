@@ -17,18 +17,18 @@ use stack::Destination;
 use std::path::PathBuf;
 
 #[derive(Parser)]
-#[command(version, about = "kramecs · Releases de ECS Fargate con YAML y Jinja")]
+#[command(version, about = "Manage ECS Fargate releases with YAML and Jinja")]
 struct Cli {
-    /// Carpeta del chart
+    /// Chart directory
     #[arg(short = 'C', long, default_value = ".", global = true)]
     project: PathBuf,
-    /// Entorno de kramecs.yaml y values-ENTORNO.yaml
+    /// Environment in kramecs.yaml and values-ENV.yaml
     #[arg(short = 'e', long, default_value = "dev", global = true)]
     env: String,
-    /// Archivo de destinos alternativo
+    /// Alternative target configuration file
     #[arg(long, global = true)]
     config: Option<PathBuf>,
-    /// Segundos de espera para confirmar la operación
+    /// Seconds to wait for the operation to complete
     #[arg(long, default_value_t = 900, global = true)]
     timeout: u64,
     #[command(subcommand)]
@@ -36,29 +36,29 @@ struct Cli {
 }
 #[derive(Args, Debug)]
 struct Input {
-    /// Nombre de la release
+    /// Release name
     release: String,
     #[command(flatten)]
     overrides: Overrides,
-    /// Genera el YAML de CloudFormation sin conectar a AWS
+    /// Render CloudFormation YAML offline
     #[arg(long)]
     dry_run: bool,
 }
 #[derive(Subcommand)]
 enum DependencyCommand {
-    /// Comprueba los charts locales y descarga los que falten desde ECR
+    /// Verify local charts and fetch missing dependencies from ECR
     Build,
 }
 #[derive(Subcommand)]
 enum Command {
-    /// Empaqueta el chart y las dependencias en un .tgz reproducible
+    /// Package the chart and its dependencies as a reproducible .tgz archive
     Package {
         #[arg(short = 'd', long, default_value = ".")]
         destination: PathBuf,
     },
-    /// Publica el chart como artefacto OCI en un repositorio ECR existente
+    /// Publish the chart as an OCI artifact to an existing ECR repository
     Push { repository: String },
-    /// Descarga y verifica un chart OCI desde ECR
+    /// Download and verify an OCI chart from ECR
     Pull {
         repository: String,
         #[arg(long)]
@@ -68,54 +68,54 @@ enum Command {
         #[arg(short = 'd', long, default_value = ".")]
         destination: PathBuf,
     },
-    /// Gestiona los subcharts declarados en Chart.yaml
+    /// Manage subcharts declared in Chart.yaml
     Dependency {
         #[command(subcommand)]
         command: DependencyCommand,
     },
-    /// Genera un proyecto nuevo
+    /// Create a new project
     Create {
         dir: PathBuf,
-        /// Incluye catálogo de servicios, rutas ALB y escalado automático
+        /// Include multiple services, ALB routes and autoscaling
         #[arg(long)]
         multi: bool,
     },
-    /// Valida el chart, los valores y el destino sin acceder a la red
+    /// Validate the chart, values and target offline
     Lint {
         #[command(flatten)]
         overrides: Overrides,
     },
-    /// Genera el stack de CloudFormation o los manifiestos Service en YAML sin acceder a la red
+    /// Render a CloudFormation stack or Service manifests as YAML offline
     Template {
         release: Option<String>,
-        /// Imprime un documento YAML por servicio
+        /// Print one YAML document per service
         #[arg(long)]
         manifest: bool,
         #[command(flatten)]
         overrides: Overrides,
     },
-    /// Compara los recursos propuestos con la revisión activa sin escribir
+    /// Compare proposed resources with the active revision without writing changes
     #[command(visible_alias = "diff")]
     Plan {
         release: String,
         #[command(flatten)]
         overrides: Overrides,
     },
-    /// Crea un stack nuevo
+    /// Create a new stack
     Install(Input),
-    /// Actualiza una release
+    /// Update a release
     Upgrade {
         #[command(flatten)]
         input: Input,
         #[arg(long)]
         install: bool,
-        /// Verifica la candidata y restaura la revisión activa ante un fallo confirmado
+        /// Verify the candidate and restore the active revision on confirmed failure
         #[arg(long)]
         atomic: bool,
     },
-    /// Comprueba ECS, los destinos del ALB y las pruebas GET de la revisión activa
+    /// Check ECS, ALB targets and HTTP GET probes for the active revision
     Test { release: String },
-    /// Lanza una candidata en paralelo sin desviar tráfico normal
+    /// Start a candidate alongside the stable service without shifting regular traffic
     Stage {
         #[command(flatten)]
         input: Input,
@@ -126,40 +126,40 @@ enum Command {
         #[arg(long, default_value_t = 1)]
         priority: u16,
     },
-    /// Asigna de 0 a 99 por ciento del tráfico a una candidata canary
+    /// Route 0 to 99 percent of traffic to a canary candidate
     Traffic { release: String, percent: u8 },
-    /// Promueve la candidata después de verificarla
+    /// Promote the candidate after verification
     Promote { release: String },
-    /// Restaura la revisión anterior a stage
+    /// Restore the revision that preceded stage
     Abort { release: String },
-    /// Instala o actualiza
+    /// Install or upgrade a release
     Deploy(Input),
-    /// Consulta CloudFormation, ECS y la revisión activa
+    /// Inspect CloudFormation, ECS and the active revision
     Status { release: String },
-    /// Lee el historial en S3
+    /// Read release history from S3
     History { release: String },
-    /// Recupera la configuración efectiva de una revisión
+    /// Retrieve the effective configuration of a revision
     Get {
         release: String,
         revision: Option<u64>,
     },
-    /// Aplica una revisión correcta como revisión nueva
+    /// Reapply a successful revision as a new revision
     Rollback {
         release: String,
         revision: u64,
         #[arg(long)]
         dry_run: bool,
     },
-    /// Reanuda la comprobación de una operación interrumpida
+    /// Resume verification of an interrupted operation
     Resume {
         release: String,
         #[arg(long, conflicts_with = "abandon")]
         retry: bool,
-        /// Cierra un intento no aplicado tras comprobar que el stack sigue en la revisión anterior
+        /// Close an unapplied attempt after verifying that the stack is still at its previous revision
         #[arg(long)]
         abandon: bool,
     },
-    /// Elimina el stack de esta release. Conserva el historial y los logs
+    /// Delete the release stack and retain history and logs
     Uninstall {
         release: String,
         #[arg(long)]
@@ -298,7 +298,7 @@ async fn main() -> Result<()> {
         Command::Uninstall { release, yes } => {
             ensure!(
                 *yes,
-                "Usa --yes para confirmar la eliminación de {release} en {}",
+                "Use --yes to confirm removal of {release} in {}",
                 args.env
             );
             release
@@ -321,15 +321,15 @@ async fn main() -> Result<()> {
         Command::History { .. } => return emit(&h.summary()),
         Command::Status { .. } => return emit(&cloud.status(&h).await?),
         Command::Get { revision, .. } => {
-            return emit(h.snapshot(revision.or(h.active).context("No hay revisión activa")?)?);
+            return emit(h.snapshot(revision.or(h.active).context("No active revision")?)?);
         }
         Command::Resume { retry, abandon, .. } => {
-            let r = h.pending().context("No hay operación pendiente")?;
+            let r = h.pending().context("No pending operation")?;
             if *retry || *abandon {
                 let stack_id = cloud.preflight(&h, r.action).await?;
                 if *abandon {
                     h.finish(Err(
-                        "Intento descartado por el operador tras consultar el stack".into(),
+                        "Operator abandoned the attempt after checking the stack".into(),
                     ))?;
                     cloud.save(&h, etag.as_deref()).await?;
                     return emit(&h.summary());
@@ -346,22 +346,19 @@ async fn main() -> Result<()> {
     }
     ensure!(
         h.pending().is_none(),
-        "Operación pendiente. Consulta status y usa resume"
+        "Operation pending. Run status and then resume"
     );
     if matches!(args.command, Command::Test { .. }) {
         cloud.preflight(&h, Action::Upgrade).await?;
         let report = cloud
             .verify(
-                h.current()?.context("No hay release activa")?,
+                h.current()?.context("No active release")?,
                 None,
                 args.timeout.min(15),
             )
             .await?;
         emit(&report)?;
-        ensure!(
-            report["passed"] == true,
-            "Las comprobaciones de la release fallaron"
-        );
+        ensure!(report["passed"] == true, "Release checks failed");
         return Ok(());
     }
     let active = h.current()?;
@@ -375,7 +372,7 @@ async fn main() -> Result<()> {
     if atomic {
         ensure!(
             active.is_some(),
-            "Se requiere una release instalada para la recuperación automática"
+            "Automatic recovery requires an installed release"
         );
     }
     if active.is_some_and(|s| s.rollout.is_some()) {
@@ -388,7 +385,7 @@ async fn main() -> Result<()> {
                     | Command::Rollback { .. }
                     | Command::Uninstall { .. }
             ),
-            "Hay una candidata activa. Usa traffic, promote o abort"
+            "A candidate is active. Run traffic, promote or abort"
         );
     }
     let mut from = None;
@@ -397,7 +394,7 @@ async fn main() -> Result<()> {
         Command::Abort { .. } => {
             let id = active
                 .and_then(|s| s.rollout.as_ref())
-                .context("Sin candidata")?
+                .context("No candidate")?
                 .base;
             from = Some(id);
             proposed = Some(h.snapshot(id)?.clone());
@@ -412,7 +409,7 @@ async fn main() -> Result<()> {
             proposed = Some(rollout::transition(
                 &cloud.target,
                 &cloud.dest,
-                active.context("No hay release activa")?,
+                active.context("No active release")?,
                 weight,
             )?);
             Action::Upgrade
@@ -423,7 +420,7 @@ async fn main() -> Result<()> {
             let s = h.snapshot(revision)?.clone();
             ensure!(
                 s.template["Outputs"]["KramecsOwner"]["Value"] == cloud.dest.id,
-                "La revisión pertenece a otro destino"
+                "Revision belongs to another target"
             );
             if dry_run {
                 return emit(&s.template);
@@ -454,7 +451,7 @@ async fn main() -> Result<()> {
                     cloud
                         .pin(image)
                         .await
-                        .with_context(|| format!("Imagen de {}", svc.name()))?,
+                        .with_context(|| format!("Image for {}", svc.name()))?,
                 );
             }
             svc.spec.image = pinned[image].clone();
@@ -476,10 +473,10 @@ async fn main() -> Result<()> {
         let proposal = rollout::stage(
             &cloud.target,
             &cloud.dest,
-            active.context("No hay revisión")?,
-            proposed.take().context("Falta propuesta")?,
+            active.context("No revision")?,
+            proposed.take().context("Missing proposal")?,
             rollout::Rollout {
-                base: h.active.context("Falta revisión")?,
+                base: h.active.context("Missing revision")?,
                 strategy,
                 priority,
                 weight: 0,
@@ -494,7 +491,7 @@ async fn main() -> Result<()> {
     let stack_id = cloud.preflight(&h, action).await?;
     ensure!(
         action != Action::Install || h.active.is_none(),
-        "El stack activo ya no existe en AWS. Revisa el historial antes de instalar"
+        "Active stack no longer exists in AWS. Check history before installing"
     );
     let mut changes = Vec::new();
     if let Some(s) = &proposed {
@@ -523,11 +520,11 @@ async fn main() -> Result<()> {
         Command::Promote { .. } | Command::Traffic { percent: 1.., .. }
     ) {
         let report = cloud
-            .verify(active.context("Falta release")?, None, args.timeout)
+            .verify(active.context("Missing release")?, None, args.timeout)
             .await?;
         ensure!(
             report["passed"] == true,
-            "No se ha cambiado el tráfico. Comprueba kramecs test"
+            "Traffic is unchanged. Run kramecs test"
         );
     }
     if let Some(old) = active {
@@ -545,28 +542,36 @@ async fn main() -> Result<()> {
             let report = cloud.verify(source, Some(phase), 0).await?;
             ensure!(
                 report["passed"] == true,
-                "Falló el hook {phase}. Ningún recurso modificado: {report}"
+                "Hook {phase} failed. No resources changed. {report}"
             );
         }
     }
     let id = h.begin(action, proposed, from)?;
     h.revisions.last_mut().unwrap().atomic = atomic;
     let reserved = cloud.save(&h, etag.as_deref()).await?;
-    eprintln!("{} · {:?} · revisión {id}", cloud.dest.stack, action);
-    cloud.submit(h.pending().context("Falta reserva")?,stack_id.as_deref(),h.current()?).await
-        .context("Solicitud sin confirmar. Consulta status, luego resume, resume --retry o resume --abandon")?;
+    eprintln!("{} · {:?} · revision {id}", cloud.dest.stack, action);
+    cloud
+        .submit(
+            h.pending().context("Missing reservation")?,
+            stack_id.as_deref(),
+            h.current()?,
+        )
+        .await
+        .context(
+            "Request unconfirmed. Run status, then resume, resume --retry or resume --abandon",
+        )?;
     confirm(&cloud, &mut h, Some(&reserved), args.timeout).await
 }
 
 async fn confirm(cloud: &Cloud, h: &mut History, etag: Option<&str>, timeout: u64) -> Result<()> {
     let mut tag = etag.map(str::to_owned);
     loop {
-        let r = h.pending().context("Falta revisión pendiente")?;
+        let r = h.pending().context("Missing pending revision")?;
         let id = r.revision;
         let result = cloud.wait(r, timeout).await?;
         let recovery = r.recovery_for;
         if let Ok(Some(ref stack_id)) = result {
-            let candidate = r.snapshot.as_ref().context("Falta candidata")?;
+            let candidate = r.snapshot.as_ref().context("Missing candidate")?;
             let phase = match r.action {
                 Action::Install => "postInstall",
                 Action::Upgrade => "postUpgrade",
@@ -575,26 +580,25 @@ async fn confirm(cloud: &Cloud, h: &mut History, etag: Option<&str>, timeout: u6
             };
             let mut failure = None;
             if r.atomic || recovery.is_some() {
-                let report = cloud.verify(candidate, None, timeout).await.context(
-                    "Comprobación incierta, conserva la operación pendiente y ejecuta resume",
-                )?;
+                let report = cloud
+                    .verify(candidate, None, timeout)
+                    .await
+                    .context("Check was inconclusive. Keep the operation pending and run resume")?;
                 eprintln!("{}", serde_saphyr::to_string(&report)?);
                 if report["passed"] != true {
-                    failure = Some(format!(
-                        "Comprobación de servicios fallida en la revisión {id}"
-                    ));
+                    failure = Some(format!("Service checks failed for revision {id}"));
                 }
             }
             if failure.is_none() && verify::has_hooks(candidate, phase) {
                 let report = cloud.verify(candidate, Some(phase), 0).await?;
                 eprintln!("{}", serde_saphyr::to_string(&report)?);
                 if report["passed"] != true {
-                    failure = Some(format!("Falló el hook {phase}"));
+                    failure = Some(format!("Hook {phase} failed"));
                 }
             }
             if let Some(reason) = failure {
                 if r.atomic {
-                    let source = h.active.context("No hay revisión recuperable")?;
+                    let source = h.active.context("No recoverable revision")?;
                     let original = h.snapshot(source)?.clone();
                     let failed = candidate.clone();
                     h.finish(Err(reason.clone()))?;
@@ -602,23 +606,23 @@ async fn confirm(cloud: &Cloud, h: &mut History, etag: Option<&str>, timeout: u6
                     h.revisions.last_mut().unwrap().recovery_for = Some(id);
                     // Reserve the recovery and record the failure in the same conditional S3 write.
                     tag = Some(cloud.save(h, tag.as_deref()).await?);
-                    eprintln!("{reason}. Restaurando {source} como revisión {restored}");
+                    eprintln!("{reason}. Restoring {source} as revision {restored}");
                     cloud
                         .submit(h.pending().unwrap(), Some(stack_id), Some(&failed))
                         .await
-                        .context("Recuperación pendiente, consulta status y resume")?;
+                        .context("Recovery pending. Run status and then resume")?;
                     continue;
                 }
                 if recovery.is_some() {
                     anyhow::bail!(
-                        "La recuperación no superó las comprobaciones. Se mantiene pendiente para resume. {reason}"
+                        "Recovery checks failed. The operation remains pending. Run resume. {reason}"
                     );
                 }
                 // The stack is live even when an optional post hook fails.
                 h.finish(result)?;
                 h.revisions.last_mut().unwrap().reason = Some(reason.clone());
                 cloud.save(h, tag.as_deref()).await?;
-                bail!("{reason}. La revisión {id} quedó desplegada");
+                bail!("{reason}. Revision {id} remains deployed");
             }
         }
         let error = result.as_ref().err().cloned();
@@ -626,15 +630,15 @@ async fn confirm(cloud: &Cloud, h: &mut History, etag: Option<&str>, timeout: u6
         cloud
             .save(h, tag.as_deref())
             .await
-            .context("Resultado pendiente de registrar. Comprueba status y usa resume")?;
+            .context("Result pending. Run status and then resume")?;
         if let Some(msg) = error {
-            bail!("Falló la revisión {id}: {msg}");
+            bail!("Revision {id} failed. {msg}");
         }
         if let Some(failed) = recovery {
             emit(
                 &json!({"stack":cloud.dest.stack,"failed":failed,"recovered":true,"active":h.active}),
             )?;
-            bail!("Falló la revisión {failed}. Recuperación verificada como revisión {id}");
+            bail!("Revision {failed} failed. Recovery verified as revision {id}");
         }
         return emit(
             &json!({"stack":cloud.dest.stack,"revision":id,"active":h.active,"applied":true}),

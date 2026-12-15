@@ -1,4 +1,4 @@
-# Datos ficticios. El script de Floci genera identificadores locales.
+# Placeholder IDs. The Floci test generates local resource IDs.
 environments:
   dev:
     endpoint: http://127.0.0.1:4566
@@ -17,12 +17,12 @@ environments:
   prod:
     account: "123456789012"
     region: eu-west-1
-    cluster: produccion
-    bucket: kramecs-ejemplo-123456789012
-    profile: produccion
+    cluster: production
+    bucket: kramecs-example-123456789012
+    profile: production
     executionRoleArn: arn:aws:iam::123456789012:role/ecsTaskExecutionRole
     subnets: [subnet-11111111, subnet-22222222]
     securityGroups: [sg-33333333]
     alb:
       vpcId: vpc-aaaaaaaa
-      listenerArn: arn:aws:elasticloadbalancing:eu-west-1:123456789012:listener/app/tienda/0123456789abcdef/0123456789abcdef
+      listenerArn: arn:aws:elasticloadbalancing:eu-west-1:123456789012:listener/app/store/0123456789abcdef/0123456789abcdef

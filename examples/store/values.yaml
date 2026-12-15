@@ -31,7 +31,7 @@ services:
       max: 3
       targetMemory: 75
   worker:
-    # Contenedor de ejemplo sin ruta. Sustituye la imagen por tu consumidor.
+    # Example worker without an ALB route. Supply your consumer image here.
     image: public.ecr.aws/docker/library/nginx:1.27-alpine
     cpu: 256
     memory: 512

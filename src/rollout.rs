@@ -29,7 +29,7 @@ fn selected<'a>(s: &'a Snapshot, key: &str) -> Result<&'a Service> {
         .services()
         .iter()
         .find(|svc| svc.name() == key)
-        .with_context(|| format!("No existe {key} en el chart"))
+        .with_context(|| format!("Chart has no {key}"))
 }
 
 fn rule_header(rule: &mut Value, value: &str, priority: u16) {
@@ -60,7 +60,7 @@ pub fn compile(t: &Target, d: &Destination, s: &Snapshot) -> Result<Value> {
     }
     ensure!(
         serde_saphyr::to_string(&tpl)?.len() < 51000,
-        "La plantilla del despliegue supera el límite de CloudFormation"
+        "Deployment template exceeds the CloudFormation limit"
     );
     Ok(tpl)
 }
@@ -71,10 +71,10 @@ pub fn stage(
     mut next: Snapshot,
     p: Rollout,
 ) -> Result<Snapshot> {
-    ensure!(old.rollout.is_none(), "Ya hay una candidata");
+    ensure!(old.rollout.is_none(), "A candidate already exists");
     ensure!(
         compile(t, d, old)? == old.template,
-        "El destino ha cambiado. Aplica primero una actualización normal"
+        "Target has changed. Apply a regular upgrade first"
     );
     let previous = selected(old, &p.service)?;
     let mut candidate = selected(&next, &p.service)?.clone();
@@ -82,26 +82,26 @@ pub fn stage(
         .spec
         .ingress
         .as_ref()
-        .context("El servicio necesita ALB")?;
+        .context("The service requires an ALB")?;
     let new_route = candidate
         .spec
         .ingress
         .as_ref()
-        .context("La candidata necesita ALB")?;
+        .context("The candidate requires an ALB")?;
     ensure!(
         route.path == new_route.path
             && route.host == new_route.host
             && route.priority == new_route.priority,
-        "Mantén host, path y prioridad durante la transición"
+        "Keep the host, path and priority unchanged during the rollout"
     );
     ensure!(
         p.priority > 0 && p.priority.saturating_add(1) < route.priority,
-        "Reserva dos prioridades consecutivas antes de la ruta principal"
+        "Reserve two consecutive priorities before the main route"
     );
     let services = old.manifest.services();
     ensure!(
         next.manifest.services().len() == services.len(),
-        "No se pueden añadir o quitar servicios durante la transición"
+        "Services cannot be added or removed during a rollout"
     );
     let alternate = if old.bindings.contains_key(&p.service) {
         p.service.clone()
@@ -112,25 +112,25 @@ pub fn stage(
         ensure!(
             svc.name() != PREVIEW
                 && d.bound(&old.bindings).service_name(svc.name()) != d.service_name(&alternate),
-            "Colisión de nombres de servicio"
+            "Service name collision"
         );
         if svc.name() != p.service {
             ensure!(
                 serde_json::to_value(svc)? == serde_json::to_value(selected(&next, svc.name())?)?,
-                "stage solo permite cambiar un servicio, también ha cambiado {}",
+                "stage can change only one service. {} also changed",
                 svc.name()
             );
         }
         if let Some(i) = &svc.spec.ingress {
             ensure!(
                 i.priority != p.priority && i.priority != p.priority + 1,
-                "Prioridad de previsualización ocupada"
+                "Preview priority is already in use"
             );
         }
     }
     ensure!(
         serde_json::to_value(previous)? != serde_json::to_value(&candidate)?,
-        "La candidata es idéntica a la versión instalada"
+        "Candidate is identical to the installed version"
     );
     let mut all = services.to_vec();
     candidate.rename(PREVIEW);
@@ -149,18 +149,15 @@ pub fn transition(
     weight: Option<u8>,
 ) -> Result<Snapshot> {
     let mut next = old.clone();
-    let mut p = next
-        .rollout
-        .take()
-        .context("No hay despliegue progresivo")?;
+    let mut p = next.rollout.take().context("No rollout in progress")?;
     ensure!(
         compile(t, d, old)? == old.template,
-        "El destino cambió durante el despliegue"
+        "Target changed during the rollout"
     );
     if let Some(w) = weight {
         ensure!(
             p.strategy == Strategy::Canary && w < 100,
-            "Usa canary con un peso de 0 a 99. Para completar usa promote"
+            "Use canary with a weight from 0 to 99. Run promote to complete the rollout"
         );
         p.weight = w;
         next.rollout = Some(p);
@@ -177,7 +174,7 @@ pub fn transition(
         let slot = m
             .iter_mut()
             .find(|v| v.name() == p.service)
-            .context("Falta servicio estable")?;
+            .context("Missing stable service")?;
         *slot = candidate;
         next.manifest = if m.len() == 1 {
             Manifest::Single(Box::new(m.remove(0)))
@@ -187,7 +184,7 @@ pub fn transition(
         let physical = next
             .bindings
             .remove(PREVIEW)
-            .context("Falta el identificador de la candidata")?;
+            .context("Missing candidate ID")?;
         if physical == p.service {
             next.bindings.remove(&p.service);
         } else {
@@ -203,11 +200,11 @@ mod tests {
     use crate::chart::{Chart, render};
     use std::path::Path;
     fn fixture() -> (Target, Destination, Snapshot) {
-        let dir = Path::new("examples/tienda");
+        let dir = Path::new("examples/store");
         let chart = Chart::load(dir).unwrap();
         let target = Target::load(&dir.join("kramecs.yaml"), "dev").unwrap();
-        let dest = Destination::new(&target, "dev", "tienda");
-        let (manifest, values) = render(dir, &chart, "tienda", "dev", &Default::default()).unwrap();
+        let dest = Destination::new(&target, "dev", "store");
+        let (manifest, values) = render(dir, &chart, "store", "dev", &Default::default()).unwrap();
         let template = stack::compile(&target, &dest, &manifest).unwrap();
         let s = Snapshot {
             chart: chart.name,
